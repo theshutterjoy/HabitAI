@@ -1,0 +1,38 @@
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Progress } from '@/components/ui/progress';
+import type { Habit } from '@/lib/types';
+import { Button } from '../ui/button';
+import { Minus, Plus } from 'lucide-react';
+
+interface HabitCardProps {
+  habit: Habit;
+}
+
+export function HabitCard({ habit }: HabitCardProps) {
+  const progress = Math.min((habit.currentValue / habit.goal) * 100, 100);
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between pb-2">
+        <CardTitle className="text-base font-medium">{habit.name}</CardTitle>
+        <habit.icon className="h-5 w-5 text-muted-foreground" style={{ color: habit.color }} />
+      </CardHeader>
+      <CardContent>
+        <div className="text-2xl font-bold">
+          {habit.currentValue} / {habit.goal} <span className="text-sm text-muted-foreground">{habit.unit}</span>
+        </div>
+        <Progress value={progress} className="mt-2 h-2" indicatorcolor={habit.color} />
+        <div className="flex items-center justify-end gap-2 mt-4">
+            <Button variant="outline" size="icon" className="h-8 w-8">
+                <Minus className="h-4 w-4" />
+                <span className="sr-only">Decrease</span>
+            </Button>
+            <Button variant="outline" size="icon" className="h-8 w-8">
+                <Plus className="h-4 w-4" />
+                <span className="sr-only">Increase</span>
+            </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}

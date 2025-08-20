@@ -8,7 +8,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import type { DailyProgressRecord, Habit } from "@/lib/types";
+import type { DailyProgressRecord, Habit, DayOfWeek } from "@/lib/types";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { CheckCircle2, XCircle } from "lucide-react";
 
@@ -36,6 +36,14 @@ function HabitHistoryItem({ habit }: { habit: Habit }) {
 export function HabitHistoryDialog({ record, onOpenChange }: HabitHistoryDialogProps) {
   const isOpen = record !== null;
 
+  const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  const selectedDay = record ? dayMap[new Date(record.date).getDay()] : undefined;
+  
+  const habitsForSelectedDay = record?.habits.filter(h => 
+    h.frequency === 'daily' || 
+    (h.frequency === 'weekly' && h.daysOfWeek?.includes(selectedDay!))
+  ) ?? [];
+
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
@@ -49,9 +57,13 @@ export function HabitHistoryDialog({ record, onOpenChange }: HabitHistoryDialogP
         </DialogHeader>
         <ScrollArea className="h-72 mt-4 pr-4">
             <div className="space-y-2">
-                {record?.habits && Array.isArray(record.habits) && record.habits.map(habit => (
-                    <HabitHistoryItem key={habit.id} habit={habit} />
-                ))}
+                {habitsForSelectedDay.length > 0 ? (
+                    habitsForSelectedDay.map(habit => (
+                        <HabitHistoryItem key={habit.id} habit={habit} />
+                    ))
+                ) : (
+                    <p className="text-muted-foreground text-center py-4">No habits were scheduled for this day.</p>
+                )}
             </div>
         </ScrollArea>
       </DialogContent>

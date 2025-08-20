@@ -20,7 +20,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import type { Habit, DayOfWeek } from '@/lib/types';
-import { cn } from '@/lib/utils';
 
 interface AddHabitSheetProps {
   onAddHabit: (newHabit: Omit<Habit, 'id' | 'currentValue'>) => void;
@@ -55,6 +54,15 @@ export function AddHabitSheet({ onAddHabit, open, onOpenChange }: AddHabitSheetP
     );
   };
 
+  const resetForm = () => {
+    setName('');
+    setGoal('');
+    setUnit('');
+    setFrequency(undefined);
+    setSelectedIcon('GlassWater');
+    setSelectedDays([]);
+  }
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name || !goal || !unit || !frequency || !selectedIcon) return;
@@ -74,16 +82,17 @@ export function AddHabitSheet({ onAddHabit, open, onOpenChange }: AddHabitSheetP
       daysOfWeek: frequency === 'weekly' ? selectedDays : undefined,
     });
 
-    setName('');
-    setGoal('');
-    setUnit('');
-    setFrequency(undefined);
-    setSelectedIcon('GlassWater');
-    setSelectedDays([]);
+    resetForm();
+    onOpenChange(false);
   };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={(isOpen) => {
+      if (!isOpen) {
+        resetForm();
+      }
+      onOpenChange(isOpen);
+    }}>
       <SheetContent>
         <form onSubmit={handleSubmit}>
           <SheetHeader>
@@ -143,7 +152,6 @@ export function AddHabitSheet({ onAddHabit, open, onOpenChange }: AddHabitSheetP
                   setFrequency(value)
                 }
                 value={frequency}
-                required
               >
                 <SelectTrigger className="col-span-3">
                   <SelectValue placeholder="Select frequency" />
@@ -182,7 +190,6 @@ export function AddHabitSheet({ onAddHabit, open, onOpenChange }: AddHabitSheetP
                   setSelectedIcon(value)
                 }
                 value={selectedIcon}
-                required
               >
                 <SelectTrigger className="col-span-3">
                   <SelectValue placeholder="Select an icon" />

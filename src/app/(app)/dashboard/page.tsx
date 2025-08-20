@@ -16,7 +16,6 @@ import { Lightbulb, Plus } from 'lucide-react';
 import type { Habit } from '@/lib/types';
 import { generateHabitTip as generateHabitTipFlow } from '@/ai/flows/generate-habit-tip';
 import { Button } from '@/components/ui/button';
-import { Sheet, SheetTrigger } from '@/components/ui/sheet';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 
@@ -75,7 +74,6 @@ export default function DashboardPage() {
       currentValue: 0,
     };
     setHabits((prevHabits) => [...prevHabits, habitToAdd]);
-    setIsAddSheetOpen(false);
   };
 
   const updateHabit = (updatedHabit: Habit) => {

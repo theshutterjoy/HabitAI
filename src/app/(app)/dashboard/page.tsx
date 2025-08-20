@@ -3,6 +3,7 @@
 
 import { useState, useEffect } from 'react';
 import { AddHabitSheet } from '@/components/dashboard/add-habit-sheet';
+import { EditHabitSheet } from '@/components/dashboard/edit-habit-sheet';
 import { AIInsights } from '@/components/dashboard/ai-insights';
 import { HabitCard } from '@/components/dashboard/habit-card';
 import { ProgressChart } from '@/components/dashboard/progress-chart';
@@ -24,14 +25,20 @@ export default function DashboardPage() {
   const [tip, setTip] = useState('');
   const [habits, setHabits] = useState<Habit[]>([]);
   const [isClient, setIsClient] = useState(false);
+  const [selectedHabit, setSelectedHabit] = useState<Habit | null>(null);
 
   useEffect(() => {
     setIsClient(true);
-    const storedHabits = localStorage.getItem('habits');
-    if (storedHabits) {
-      setHabits(JSON.parse(storedHabits));
-    } else {
-      setHabits(initialHabits);
+    try {
+      const storedHabits = localStorage.getItem('habits');
+      if (storedHabits) {
+        setHabits(JSON.parse(storedHabits));
+      } else {
+        setHabits(initialHabits);
+      }
+    } catch (error) {
+        console.error("Failed to parse habits from localStorage", error);
+        setHabits(initialHabits);
     }
   }, []);
 
@@ -53,10 +60,20 @@ export default function DashboardPage() {
   const addHabit = (newHabit: Omit<Habit, 'id' | 'currentValue'>) => {
     const habitToAdd: Habit = {
       ...newHabit,
-      id: (habits.length + 1).toString(),
+      id: Date.now().toString(),
       currentValue: 0,
     };
     setHabits((prevHabits) => [...prevHabits, habitToAdd]);
+  };
+
+  const updateHabit = (updatedHabit: Habit) => {
+    setHabits(habits.map(h => h.id === updatedHabit.id ? updatedHabit : h));
+    setSelectedHabit(null);
+  };
+  
+  const deleteHabit = (habitId: string) => {
+    setHabits(habits.filter(h => h.id !== habitId));
+    setSelectedHabit(null);
   };
 
   const updateHabitValue = (habitId: string, change: number) => {
@@ -70,49 +87,61 @@ export default function DashboardPage() {
 
   return (
     <AddHabitSheet onAddHabit={addHabit}>
-      <div className="grid gap-6 md:gap-8">
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight">Welcome, Alex</h1>
-            <p className="text-muted-foreground flex items-center gap-2 mt-1">
-              <Lightbulb className="w-4 h-4 text-accent" />
-              <span>{tip || 'Loading tip...'}</span>
-            </p>
+      <EditHabitSheet 
+        habit={selectedHabit}
+        onUpdateHabit={updateHabit}
+        onDeleteHabit={deleteHabit}
+        onOpenChange={(isOpen) => !isOpen && setSelectedHabit(null)}
+      >
+        <div className="grid gap-6 md:gap-8">
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div>
+              <h1 className="text-3xl font-bold tracking-tight">Welcome, Alex</h1>
+              <p className="text-muted-foreground flex items-center gap-2 mt-1">
+                <Lightbulb className="w-4 h-4 text-accent" />
+                <span>{tip || 'Loading tip...'}</span>
+              </p>
+            </div>
+            <SheetTrigger asChild>
+              <Button size="lg" className="hidden md:flex">
+                  <Plus className="mr-2 h-5 w-5" />
+                  Add New Habit
+              </Button>
+            </SheetTrigger>
           </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+            {isClient ? habits.map((habit) => (
+              <HabitCard 
+                key={habit.id} 
+                habit={habit} 
+                onUpdateValue={updateHabitValue}
+                onEdit={() => setSelectedHabit(habit)}
+              />
+            )) : <p>Loading habits...</p>}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8">
+            <Card className="lg:col-span-2">
+              <CardHeader>
+                <CardTitle>Weekly Consistency</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ProgressChart data={weeklyProgressData} />
+              </CardContent>
+            </Card>
+            <AIInsights />
+          </div>
+          
+          {/* Floating Action Button for Mobile */}
           <SheetTrigger asChild>
-            <Button size="lg" className="hidden md:flex">
-                <Plus className="mr-2 h-5 w-5" />
-                Add New Habit
-            </Button>
+              <Button className="md:hidden fixed bottom-6 right-6 h-16 w-16 rounded-full shadow-lg z-50">
+                  <Plus className="h-8 w-8" />
+                  <span className="sr-only">Add New Habit</span>
+              </Button>
           </SheetTrigger>
         </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
-          {isClient ? habits.map((habit) => (
-            <HabitCard key={habit.id} habit={habit} onUpdateValue={updateHabitValue} />
-          )) : <p>Loading habits...</p>}
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8">
-          <Card className="lg:col-span-2">
-            <CardHeader>
-              <CardTitle>Weekly Consistency</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ProgressChart data={weeklyProgressData} />
-            </CardContent>
-          </Card>
-          <AIInsights />
-        </div>
-        
-        {/* Floating Action Button for Mobile */}
-        <SheetTrigger asChild>
-            <Button className="md:hidden fixed bottom-6 right-6 h-16 w-16 rounded-full shadow-lg z-50">
-                <Plus className="h-8 w-8" />
-                <span className="sr-only">Add New Habit</span>
-            </Button>
-        </SheetTrigger>
-      </div>
+      </EditHabitSheet>
     </AddHabitSheet>
   );
 }

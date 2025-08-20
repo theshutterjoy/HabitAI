@@ -3,12 +3,19 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import type { Habit } from '@/lib/types';
 import { Button } from '../ui/button';
-import { Minus, Plus, GlassWater, BookOpen, Dumbbell, Leaf } from 'lucide-react';
+import { Minus, Plus, GlassWater, BookOpen, Dumbbell, Leaf, MoreHorizontal } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 interface HabitCardProps {
   habit: Habit;
   onUpdateValue: (habitId: string, change: number) => void;
+  onEdit: () => void;
 }
 
 const iconMap: { [key: string]: LucideIcon } = {
@@ -19,7 +26,7 @@ const iconMap: { [key: string]: LucideIcon } = {
 };
 
 
-export function HabitCard({ habit, onUpdateValue }: HabitCardProps) {
+export function HabitCard({ habit, onUpdateValue, onEdit }: HabitCardProps) {
   const progress = Math.min((habit.currentValue / habit.goal) * 100, 100);
   const Icon = iconMap[habit.icon] || Leaf;
 
@@ -27,7 +34,22 @@ export function HabitCard({ habit, onUpdateValue }: HabitCardProps) {
     <Card>
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <CardTitle className="text-base font-medium">{habit.name}</CardTitle>
-        <Icon className="h-5 w-5 text-muted-foreground" style={{ color: habit.color }} />
+        <div className="flex items-center gap-2">
+          <Icon className="h-5 w-5 text-muted-foreground" style={{ color: habit.color }} />
+           <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="h-6 w-6">
+                <MoreHorizontal className="h-4 w-4" />
+                <span className="sr-only">More options</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={onEdit}>
+                Edit
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </CardHeader>
       <CardContent>
         <div className="text-2xl font-bold">

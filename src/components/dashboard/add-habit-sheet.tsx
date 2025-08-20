@@ -1,3 +1,4 @@
+
 'use client';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -7,9 +8,7 @@ import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
-  SheetTrigger,
   SheetFooter,
-  SheetClose,
 } from '@/components/ui/sheet';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -20,7 +19,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { PlusCircle } from 'lucide-react';
 import type { Habit } from '@/lib/types';
 import { BookOpen, Dumbbell, GlassWater, Leaf } from 'lucide-react';
 
@@ -32,10 +30,11 @@ const iconMap = {
 };
 
 interface AddHabitSheetProps {
+  children: React.ReactNode;
   onAddHabit: (newHabit: Omit<Habit, 'id' | 'currentValue'>) => void;
 }
 
-export function AddHabitSheet({ onAddHabit }: AddHabitSheetProps) {
+export function AddHabitSheet({ onAddHabit, children }: AddHabitSheetProps) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [goal, setGoal] = useState('');
@@ -44,7 +43,6 @@ export function AddHabitSheet({ onAddHabit }: AddHabitSheetProps) {
     undefined
   );
   
-  // A simple way to assign an icon and color
   const [selectedIcon, setSelectedIcon] = useState('GlassWater');
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -60,7 +58,6 @@ export function AddHabitSheet({ onAddHabit }: AddHabitSheetProps) {
       color: `hsl(var(--chart-${(Math.floor(Math.random() * 5) + 1)}))`,
     });
 
-    // Reset form and close sheet
     setName('');
     setGoal('');
     setUnit('');
@@ -71,12 +68,7 @@ export function AddHabitSheet({ onAddHabit }: AddHabitSheetProps) {
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild>
-        <Button size="lg">
-          <PlusCircle className="mr-2 h-5 w-5" />
-          Add New Habit
-        </Button>
-      </SheetTrigger>
+      {children}
       <SheetContent>
         <form onSubmit={handleSubmit}>
           <SheetHeader>

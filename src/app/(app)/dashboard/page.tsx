@@ -1,7 +1,7 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
-import type { generateHabitTip } from '@/ai/flows/generate-habit-tip';
 import { AddHabitSheet } from '@/components/dashboard/add-habit-sheet';
 import { AIInsights } from '@/components/dashboard/ai-insights';
 import { HabitCard } from '@/components/dashboard/habit-card';
@@ -11,10 +11,14 @@ import {
   habits as initialHabits,
   weeklyProgressData,
 } from '@/lib/placeholder-data';
-import { Lightbulb } from 'lucide-react';
+import { Lightbulb, Plus } from 'lucide-react';
 import type { Habit } from '@/lib/types';
 import { generateHabitTip as generateHabitTipFlow } from '@/ai/flows/generate-habit-tip';
+import { Button } from '@/components/ui/button';
+import { Sheet, SheetTrigger } from '@/components/ui/sheet';
 
+
+export const dynamic = 'force-dynamic';
 
 export default function DashboardPage() {
   const [tip, setTip] = useState('');
@@ -37,36 +41,60 @@ export default function DashboardPage() {
     setHabits((prevHabits) => [...prevHabits, habitToAdd]);
   };
 
+  const updateHabitValue = (habitId: string, change: number) => {
+    setHabits(habits.map(h => 
+      h.id === habitId 
+        ? { ...h, currentValue: Math.max(0, h.currentValue + change) } 
+        : h
+    ));
+  };
+
+
   return (
-    <div className="grid gap-6 md:gap-8">
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Welcome, Alex</h1>
-          <p className="text-muted-foreground flex items-center gap-2 mt-1">
-            <Lightbulb className="w-4 h-4 text-accent" />
-            <span>{tip || 'Loading tip...'}</span>
-          </p>
+    <AddHabitSheet onAddHabit={addHabit}>
+      <div className="grid gap-6 md:gap-8">
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">Welcome, Alex</h1>
+            <p className="text-muted-foreground flex items-center gap-2 mt-1">
+              <Lightbulb className="w-4 h-4 text-accent" />
+              <span>{tip || 'Loading tip...'}</span>
+            </p>
+          </div>
+          <SheetTrigger asChild>
+            <Button size="lg" className="hidden md:flex">
+                <Plus className="mr-2 h-5 w-5" />
+                Add New Habit
+            </Button>
+          </SheetTrigger>
         </div>
-        <AddHabitSheet onAddHabit={addHabit} />
-      </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
-        {habits.map((habit) => (
-          <HabitCard key={habit.id} habit={habit} />
-        ))}
-      </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+          {habits.map((habit) => (
+            <HabitCard key={habit.id} habit={habit} onUpdateValue={updateHabitValue} />
+          ))}
+        </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>Weekly Consistency</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ProgressChart data={weeklyProgressData} />
-          </CardContent>
-        </Card>
-        <AIInsights />
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8">
+          <Card className="lg:col-span-2">
+            <CardHeader>
+              <CardTitle>Weekly Consistency</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ProgressChart data={weeklyProgressData} />
+            </CardContent>
+          </Card>
+          <AIInsights />
+        </div>
+        
+        {/* Floating Action Button for Mobile */}
+        <SheetTrigger asChild>
+            <Button className="md:hidden fixed bottom-6 right-6 h-16 w-16 rounded-full shadow-lg z-50">
+                <Plus className="h-8 w-8" />
+                <span className="sr-only">Add New Habit</span>
+            </Button>
+        </SheetTrigger>
       </div>
-    </div>
+    </AddHabitSheet>
   );
 }

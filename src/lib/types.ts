@@ -4,6 +4,8 @@ import type { ForwardRefExoticComponent, RefAttributes } from "react";
 // A bit of a hack to get the LucideIcon type.
 export type LucideIcon = ForwardRefExoticComponent<Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>>;
 
+export type DayOfWeek = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+
 export interface Habit {
   id: string;
   name: string;
@@ -14,6 +16,7 @@ export interface Habit {
   frequency: 'daily' | 'weekly';
   currentValue: number;
   color: string;
+  daysOfWeek?: DayOfWeek[];
 }
 
 export interface WeeklyProgress {

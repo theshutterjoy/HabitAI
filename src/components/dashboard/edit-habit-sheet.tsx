@@ -19,8 +19,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import type { Habit } from '@/lib/types';
+import type { Habit, DayOfWeek } from '@/lib/types';
 import { DeleteHabitDialog } from './delete-habit-dialog';
+import { cn } from '@/lib/utils';
 
 interface EditHabitSheetProps {
   habit: Habit | null;
@@ -28,6 +29,16 @@ interface EditHabitSheetProps {
   onDeleteHabit: (habitId: string) => void;
   onOpenChange: (isOpen: boolean) => void;
 }
+
+const days: { id: DayOfWeek; label: string }[] = [
+  { id: 'mon', label: 'M' },
+  { id: 'tue', label: 'T' },
+  { id: 'wed', label: 'W' },
+  { id: 'thu', label: 'T' },
+  { id: 'fri', label: 'F' },
+  { id: 'sat', label: 'S' },
+  { id: 'sun', label: 'S' },
+];
 
 export function EditHabitSheet({ 
   habit,
@@ -39,6 +50,7 @@ export function EditHabitSheet({
   const [goal, setGoal] = useState('');
   const [unit, setUnit] = useState('');
   const [frequency, setFrequency] = useState<'daily' | 'weekly' | undefined>(undefined);
+  const [selectedDays, setSelectedDays] = useState<DayOfWeek[]>([]);
   const [selectedIcon, setSelectedIcon] = useState('GlassWater');
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   
@@ -51,12 +63,23 @@ export function EditHabitSheet({
       setUnit(habit.unit);
       setFrequency(habit.frequency);
       setSelectedIcon(habit.icon);
+      setSelectedDays(habit.daysOfWeek || []);
     }
   }, [habit]);
+
+  const toggleDay = (day: DayOfWeek) => {
+    setSelectedDays(prev => 
+      prev.includes(day) ? prev.filter(d => d !== day) : [...prev, day]
+    );
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!habit || !name || !goal || !unit || !frequency || !selectedIcon) return;
+    if (frequency === 'weekly' && selectedDays.length === 0) {
+        alert("Please select at least one day for a weekly habit.");
+        return;
+    }
 
     onUpdateHabit({
       ...habit,
@@ -65,6 +88,7 @@ export function EditHabitSheet({
       unit,
       frequency,
       icon: selectedIcon,
+      daysOfWeek: frequency === 'weekly' ? selectedDays : undefined,
     });
   };
 
@@ -147,6 +171,25 @@ export function EditHabitSheet({
                 </SelectContent>
               </Select>
             </div>
+            {frequency === 'weekly' && (
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label className="text-right">Repeat on</Label>
+                <div className="col-span-3 flex justify-between">
+                  {days.map(day => (
+                    <Button
+                      key={day.id}
+                      type="button"
+                      variant={selectedDays.includes(day.id) ? 'default' : 'outline'}
+                      size="icon"
+                      className="h-8 w-8 rounded-full"
+                      onClick={() => toggleDay(day.id)}
+                    >
+                      {day.label}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            )}
              <div className="grid grid-cols-4 items-center gap-4">
               <Label htmlFor="edit-icon" className="text-right">
                 Icon

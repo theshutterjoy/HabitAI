@@ -19,13 +19,24 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import type { Habit } from '@/lib/types';
+import type { Habit, DayOfWeek } from '@/lib/types';
+import { cn } from '@/lib/utils';
 
 interface AddHabitSheetProps {
   onAddHabit: (newHabit: Omit<Habit, 'id' | 'currentValue'>) => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
+
+const days: { id: DayOfWeek; label: string }[] = [
+  { id: 'mon', label: 'M' },
+  { id: 'tue', label: 'T' },
+  { id: 'wed', label: 'W' },
+  { id: 'thu', label: 'T' },
+  { id: 'fri', label: 'F' },
+  { id: 'sat', label: 'S' },
+  { id: 'sun', label: 'S' },
+];
 
 export function AddHabitSheet({ onAddHabit, open, onOpenChange }: AddHabitSheetProps) {
   const [name, setName] = useState('');
@@ -34,12 +45,24 @@ export function AddHabitSheet({ onAddHabit, open, onOpenChange }: AddHabitSheetP
   const [frequency, setFrequency] = useState<'daily' | 'weekly' | undefined>(
     undefined
   );
+  const [selectedDays, setSelectedDays] = useState<DayOfWeek[]>([]);
   
   const [selectedIcon, setSelectedIcon] = useState('GlassWater');
+
+  const toggleDay = (day: DayOfWeek) => {
+    setSelectedDays(prev => 
+      prev.includes(day) ? prev.filter(d => d !== day) : [...prev, day]
+    );
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name || !goal || !unit || !frequency || !selectedIcon) return;
+    if (frequency === 'weekly' && selectedDays.length === 0) {
+        // Here you might want to show an error to the user
+        alert("Please select at least one day for a weekly habit.");
+        return;
+    }
 
     onAddHabit({
       name,
@@ -48,6 +71,7 @@ export function AddHabitSheet({ onAddHabit, open, onOpenChange }: AddHabitSheetP
       frequency,
       icon: selectedIcon,
       color: `hsl(var(--chart-${(Math.floor(Math.random() * 5) + 1)}))`,
+      daysOfWeek: frequency === 'weekly' ? selectedDays : undefined,
     });
 
     setName('');
@@ -55,6 +79,7 @@ export function AddHabitSheet({ onAddHabit, open, onOpenChange }: AddHabitSheetP
     setUnit('');
     setFrequency(undefined);
     setSelectedIcon('GlassWater');
+    setSelectedDays([]);
   };
 
   return (
@@ -129,6 +154,25 @@ export function AddHabitSheet({ onAddHabit, open, onOpenChange }: AddHabitSheetP
                 </SelectContent>
               </Select>
             </div>
+            {frequency === 'weekly' && (
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label className="text-right">Repeat on</Label>
+                <div className="col-span-3 flex justify-between">
+                  {days.map(day => (
+                    <Button
+                      key={day.id}
+                      type="button"
+                      variant={selectedDays.includes(day.id) ? 'default' : 'outline'}
+                      size="icon"
+                      className="h-8 w-8 rounded-full"
+                      onClick={() => toggleDay(day.id)}
+                    >
+                      {day.label}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            )}
              <div className="grid grid-cols-4 items-center gap-4">
               <Label htmlFor="icon" className="text-right">
                 Icon

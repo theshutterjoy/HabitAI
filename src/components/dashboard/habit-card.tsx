@@ -1,5 +1,5 @@
 
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import type { Habit } from '@/lib/types';
 import { Button } from '../ui/button';
 import { GlassWater, BookOpen, Dumbbell, Leaf, MoreHorizontal, CheckCircle2, Apple, Bed, Bike } from 'lucide-react';
@@ -45,10 +45,10 @@ export function HabitCard({ habit, onToggleComplete, onEdit, isTodayView = false
   }
 
   return (
-    <Card className={cn(isComplete && isTodayView ? 'bg-primary/10 border-primary/20' : '')}>
-      <CardHeader className="flex flex-row items-start justify-between pb-2">
-        <div className="space-y-1.5">
-          <div className="flex items-center space-x-3">
+    <Card className={cn('flex flex-col justify-between', isComplete && isTodayView ? 'bg-primary/10 border-primary/20' : '')}>
+      <CardContent className="p-4">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 flex-1 min-w-0">
             {isTodayView && (
               <Checkbox 
                 id={`complete-${habit.id}`} 
@@ -56,52 +56,53 @@ export function HabitCard({ habit, onToggleComplete, onEdit, isTodayView = false
                 onCheckedChange={(checked) => onToggleComplete(habit.id, !!checked)}
               />
             )}
-            <div className='flex-1'>
+            <div className='flex-1 min-w-0'>
               <Label 
                 htmlFor={isTodayView ? `complete-${habit.id}` : undefined} 
                 className={cn(
-                  "text-base font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70",
+                  "font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 truncate",
                   isTodayView && "cursor-pointer"
                 )}
+                title={habit.name}
               >
                 {habit.name}
               </Label>
-              {habit.goal && habit.goal > 1 && (
+               {habit.goal && habit.goal > 1 && (
                 <p className="text-xs text-muted-foreground pt-1">
                   Goal: {habit.goal} {habit.unit}
                 </p>
               )}
             </div>
           </div>
+          
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <Icon className="h-5 w-5 text-muted-foreground" style={{ color: habit.color }} />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-6 w-6">
+                  <MoreHorizontal className="h-4 w-4" />
+                  <span className="sr-only">More options</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={onEdit}>
+                  Edit
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Icon className="h-5 w-5 text-muted-foreground" style={{ color: habit.color }} />
-           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-6 w-6">
-                <MoreHorizontal className="h-4 w-4" />
-                <span className="sr-only">More options</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={onEdit}>
-                Edit
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </CardHeader>
-      <CardContent className="pt-0">
-        <div className="flex items-center justify-between text-sm text-muted-foreground h-7">
+
+        <div className="flex items-center justify-between text-sm text-muted-foreground h-5 mt-2">
            {isWeekly && habit.daysOfWeek && habit.daysOfWeek.length > 0 && (
             <p className="text-xs">
-              Repeats on: {formatDays(habit.daysOfWeek)}
+              {formatDays(habit.daysOfWeek)}
             </p>
           )}
           {isTodayView && isComplete && (
             <div className="flex items-center gap-1 text-accent ml-auto">
               <CheckCircle2 className="h-4 w-4" />
-              <span>Completed</span>
+              <span className="text-xs">Completed</span>
             </div>
           )}
         </div>

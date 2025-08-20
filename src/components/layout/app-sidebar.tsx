@@ -51,8 +51,8 @@ export default function AppSidebar() {
           ))}
         </SidebarMenu>
       </SidebarContent>
-      <SidebarFooter>
-        <SidebarTrigger className="hidden md:flex mx-auto" />
+      <SidebarFooter className="p-2">
+        <SidebarTrigger className={cn('hidden md:flex', state === 'expanded' ? 'ml-auto' : 'mx-auto')} />
       </SidebarFooter>
     </Sidebar>
   );

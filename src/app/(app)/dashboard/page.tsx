@@ -28,6 +28,7 @@ export default function DashboardPage() {
   const [isClient, setIsClient] = useState(false);
   const [selectedHabit, setSelectedHabit] = useState<Habit | null>(null);
   const [view, setView] = useState<'daily' | 'weekly'>('daily');
+  const [isAddSheetOpen, setIsAddSheetOpen] = useState(false);
 
   useEffect(() => {
     setIsClient(true);
@@ -74,6 +75,7 @@ export default function DashboardPage() {
       currentValue: 0,
     };
     setHabits((prevHabits) => [...prevHabits, habitToAdd]);
+    setIsAddSheetOpen(false);
   };
 
   const updateHabit = (updatedHabit: Habit) => {
@@ -107,13 +109,14 @@ export default function DashboardPage() {
 
 
   return (
-    <AddHabitSheet onAddHabit={addHabit}>
+    <>
+      <AddHabitSheet onAddHabit={addHabit} open={isAddSheetOpen} onOpenChange={setIsAddSheetOpen} />
       <EditHabitSheet 
         habit={selectedHabit}
         onUpdateHabit={updateHabit}
         onDeleteHabit={deleteHabit}
         onOpenChange={(isOpen) => !isOpen && setSelectedHabit(null)}
-      >
+      />
         <div className="grid gap-6 md:gap-8">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div>
@@ -123,12 +126,10 @@ export default function DashboardPage() {
                 <span>{tip || 'Loading tip...'}</span>
               </p>
             </div>
-            <SheetTrigger asChild>
-              <Button size="lg" className="hidden md:flex">
+              <Button size="lg" className="hidden md:flex" onClick={() => setIsAddSheetOpen(true)}>
                   <Plus className="mr-2 h-5 w-5" />
                   Add New Habit
               </Button>
-            </SheetTrigger>
           </div>
 
           <div>
@@ -170,14 +171,11 @@ export default function DashboardPage() {
           </div>
           
           {/* Floating Action Button for Mobile */}
-          <SheetTrigger asChild>
-              <Button className="md:hidden fixed bottom-6 right-6 h-16 w-16 rounded-full shadow-lg z-50">
-                  <Plus className="h-8 w-8" />
-                  <span className="sr-only">Add New Habit</span>
-              </Button>
-          </SheetTrigger>
+          <Button className="md:hidden fixed bottom-6 right-6 h-16 w-16 rounded-full shadow-lg z-50" onClick={() => setIsAddSheetOpen(true)}>
+              <Plus className="h-8 w-8" />
+              <span className="sr-only">Add New Habit</span>
+          </Button>
         </div>
-      </EditHabitSheet>
-    </AddHabitSheet>
+      </>
   );
 }

@@ -23,7 +23,6 @@ import type { Habit } from '@/lib/types';
 import { DeleteHabitDialog } from './delete-habit-dialog';
 
 interface EditHabitSheetProps {
-  children: React.ReactNode;
   habit: Habit | null;
   onUpdateHabit: (updatedHabit: Habit) => void;
   onDeleteHabit: (habitId: string) => void;
@@ -31,7 +30,6 @@ interface EditHabitSheetProps {
 }
 
 export function EditHabitSheet({ 
-  children,
   habit,
   onUpdateHabit,
   onDeleteHabit,
@@ -78,8 +76,8 @@ export function EditHabitSheet({
   };
 
   return (
+    <>
     <Sheet open={isOpen} onOpenChange={onOpenChange}>
-      {children}
       <SheetContent>
         <form onSubmit={handleSubmit}>
           <SheetHeader>
@@ -184,11 +182,12 @@ export function EditHabitSheet({
           </SheetFooter>
         </form>
       </SheetContent>
-      <DeleteHabitDialog
-        open={isDeleteDialogOpen}
-        onOpenChange={setIsDeleteDialogOpen}
-        onConfirm={handleDelete}
-      />
     </Sheet>
+    <DeleteHabitDialog
+      open={isDeleteDialogOpen}
+      onOpenChange={setIsDeleteDialogOpen}
+      onConfirm={handleDelete}
+    />
+    </>
   );
 }

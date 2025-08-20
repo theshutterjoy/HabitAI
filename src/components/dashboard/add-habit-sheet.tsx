@@ -22,12 +22,12 @@ import {
 import type { Habit } from '@/lib/types';
 
 interface AddHabitSheetProps {
-  children: React.ReactNode;
   onAddHabit: (newHabit: Omit<Habit, 'id' | 'currentValue'>) => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }
 
-export function AddHabitSheet({ onAddHabit, children }: AddHabitSheetProps) {
-  const [open, setOpen] = useState(false);
+export function AddHabitSheet({ onAddHabit, open, onOpenChange }: AddHabitSheetProps) {
   const [name, setName] = useState('');
   const [goal, setGoal] = useState('');
   const [unit, setUnit] = useState('');
@@ -55,12 +55,10 @@ export function AddHabitSheet({ onAddHabit, children }: AddHabitSheetProps) {
     setUnit('');
     setFrequency(undefined);
     setSelectedIcon('GlassWater');
-    setOpen(false);
   };
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      {children}
+    <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent>
         <form onSubmit={handleSubmit}>
           <SheetHeader>

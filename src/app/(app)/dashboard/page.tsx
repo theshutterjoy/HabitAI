@@ -13,12 +13,11 @@ import {
   weeklyProgressData,
 } from '@/lib/placeholder-data';
 import { Lightbulb, Plus } from 'lucide-react';
-import type { Habit, DayOfWeek } from '@/lib/types';
+import type { Habit, DayOfWeek, DailyProgressRecord } from '@/lib/types';
 import { generateHabitTip as generateHabitTipFlow } from '@/ai/flows/generate-habit-tip';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { TodayProgressCircle } from '@/components/dashboard/today-progress-circle';
-
+import { DailyProgress } from '@/components/dashboard/daily-progress';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,16 +27,47 @@ export default function DashboardPage() {
   const [isClient, setIsClient] = useState(false);
   const [selectedHabit, setSelectedHabit] = useState<Habit | null>(null);
   const [isAddSheetOpen, setIsAddSheetOpen] = useState(false);
+  const [dailyProgressHistory, setDailyProgressHistory] = useState<DailyProgressRecord[]>([]);
 
   useEffect(() => {
     setIsClient(true);
     try {
       const storedHabits = localStorage.getItem('habits');
+      const storedHistory = localStorage.getItem('dailyProgressHistory');
       const lastVisit = localStorage.getItem('lastVisit');
       const today = new Date().toDateString();
+      const yesterday = new Date();
+      yesterday.setDate(yesterday.getDate() - 1);
+      const yesterdayString = yesterday.toDateString();
+
 
       let habitsToLoad: Habit[] = storedHabits ? JSON.parse(storedHabits) : initialHabits;
+      let historyToLoad: DailyProgressRecord[] = storedHistory ? JSON.parse(storedHistory) : [];
 
+      if (lastVisit && lastVisit !== today && lastVisit === yesterdayString) {
+          // Calculate yesterday's progress before resetting habits
+          const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+          const yesterdayDay = dayMap[yesterday.getDay()];
+          const yesterdaysHabits = habitsToLoad.filter(h => h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(yesterdayDay)));
+          const completedCount = yesterdaysHabits.filter(h => h.currentValue >= (h.goal ?? 1)).length;
+          const totalCount = yesterdaysHabits.length;
+          const completionPercentage = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
+          
+          const existingRecordIndex = historyToLoad.findIndex(r => r.date === yesterdayString);
+          const newRecord: DailyProgressRecord = { date: yesterdayString, completionPercentage };
+
+          if (existingRecordIndex > -1) {
+            historyToLoad[existingRecordIndex] = newRecord;
+          } else {
+            historyToLoad.push(newRecord);
+          }
+          
+          // Keep history for the last 90 days
+          historyToLoad = historyToLoad.slice(-90);
+          setDailyProgressHistory(historyToLoad);
+          localStorage.setItem('dailyProgressHistory', JSON.stringify(historyToLoad));
+      }
+      
       if (lastVisit !== today) {
         habitsToLoad = habitsToLoad.map(habit => 
           ({ ...habit, currentValue: 0 })
@@ -46,8 +76,10 @@ export default function DashboardPage() {
       }
       
       setHabits(habitsToLoad);
+      setDailyProgressHistory(historyToLoad);
+
     } catch (error) {
-        console.error("Failed to parse habits from localStorage", error);
+        console.error("Failed to parse data from localStorage", error);
         setHabits(initialHabits);
     }
   }, []);
@@ -105,7 +137,6 @@ export default function DashboardPage() {
   const totalTodaysHabits = todaysHabits.length;
   const completionPercentage = totalTodaysHabits > 0 ? (completedHabitsCount / totalTodaysHabits) * 100 : 0;
 
-
   const renderHabitList = (habitList: Habit[], isTodayView: boolean) => {
     if (!isClient) return <p>Loading habits...</p>;
     
@@ -119,24 +150,20 @@ export default function DashboardPage() {
     
     if (isTodayView) {
       return (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8 mt-6">
-          <div className="lg:col-span-1">
-             <TodayProgressCircle percentage={completionPercentage} />
-          </div>
-          <div className="lg:col-span-2">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
-              {habitList.map((habit) => (
-                <HabitCard
-                  key={habit.id}
-                  habit={habit}
-                  onEdit={() => setSelectedHabit(habit)}
-                  onToggleComplete={toggleHabitCompletion}
-                  isTodayView={true}
-                />
-              ))}
-            </div>
-          </div>
+        <>
+        <DailyProgress percentage={completionPercentage} history={dailyProgressHistory} />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6 mt-6">
+          {habitList.map((habit) => (
+            <HabitCard
+              key={habit.id}
+              habit={habit}
+              onEdit={() => setSelectedHabit(habit)}
+              onToggleComplete={toggleHabitCompletion}
+              isTodayView={true}
+            />
+          ))}
         </div>
+        </>
       );
     }
 

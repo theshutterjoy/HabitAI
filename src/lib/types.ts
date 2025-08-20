@@ -23,3 +23,8 @@ export interface WeeklyProgress {
   day: string;
   value: number;
 }
+
+export interface DailyProgressRecord {
+    date: string;
+    completionPercentage: number;
+}

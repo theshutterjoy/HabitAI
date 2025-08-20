@@ -13,9 +13,10 @@ import {
   weeklyProgressData,
 } from '@/lib/placeholder-data';
 import { Lightbulb, Plus } from 'lucide-react';
-import type { Habit } from '@/lib/types';
+import type { Habit, DayOfWeek } from '@/lib/types';
 import { generateHabitTip as generateHabitTipFlow } from '@/ai/flows/generate-habit-tip';
 import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 
 export const dynamic = 'force-dynamic';
@@ -100,6 +101,36 @@ export default function DashboardPage() {
       return h;
     }));
   };
+  
+  const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  const todayDay = isClient ? dayMap[new Date().getDay()] : 'sun';
+
+  const todaysHabits = habits.filter(h => h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay)));
+  const weeklyHabits = habits.filter(h => h.frequency === 'weekly');
+
+  const renderHabitList = (habitList: Habit[]) => {
+    if (!isClient) return <p>Loading habits...</p>;
+    if (habitList.length === 0) {
+      return (
+        <p className="text-muted-foreground col-span-full mt-4">
+          No habits to display for this view.
+        </p>
+      );
+    }
+    return (
+       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mt-6">
+        {habitList.map((habit) => (
+          <HabitCard 
+            key={habit.id} 
+            habit={habit} 
+            onUpdateValue={updateHabitValue}
+            onEdit={() => setSelectedHabit(habit)}
+            onToggleComplete={toggleHabitCompletion}
+          />
+        ))}
+      </div>
+    )
+  }
 
   return (
     <>
@@ -124,23 +155,19 @@ export default function DashboardPage() {
                   Add New Habit
               </Button>
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
-            {isClient ? habits.map((habit) => (
-              <HabitCard 
-                key={habit.id} 
-                habit={habit} 
-                onUpdateValue={updateHabitValue}
-                onEdit={() => setSelectedHabit(habit)}
-                onToggleComplete={toggleHabitCompletion}
-              />
-            )) : <p>Loading habits...</p>}
-            {isClient && habits.length === 0 && (
-                <p className="text-muted-foreground col-span-full">
-                    You don&apos;t have any habits yet. Add one to get started!
-                </p>
-            )}
-          </div>
+          
+           <Tabs defaultValue="today" className="w-full">
+            <TabsList>
+              <TabsTrigger value="today">Today</TabsTrigger>
+              <TabsTrigger value="weekly">Weekly</TabsTrigger>
+            </TabsList>
+            <TabsContent value="today">
+              {renderHabitList(todaysHabits)}
+            </TabsContent>
+            <TabsContent value="weekly">
+              {renderHabitList(weeklyHabits)}
+            </TabsContent>
+          </Tabs>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8">
             <Card className="lg:col-span-2">

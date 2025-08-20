@@ -286,7 +286,6 @@ export default function DashboardPage() {
                 <ProgressChart data={weeklyProgressData} />
               </CardContent>
             </Card>
-            <AIInsights />
           </div>
           
           {/* Floating Action Buttons for Mobile */}

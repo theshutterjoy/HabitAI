@@ -21,7 +21,7 @@ export default function AppSidebar() {
   ];
 
   return (
-    <Sidebar>
+    <Sidebar className="py-4 px-2">
       <SidebarHeader>
         <Link href="/dashboard" className="flex items-center gap-2">
           <BrainCircuit className="w-8 h-8 text-primary" />

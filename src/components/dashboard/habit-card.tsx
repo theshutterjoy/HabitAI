@@ -33,6 +33,12 @@ export function HabitCard({ habit, onUpdateValue, onToggleComplete, onEdit }: Ha
   const progress = Math.min((habit.currentValue / habit.goal) * 100, 100);
   const Icon = iconMap[habit.icon] || Leaf;
   const isComplete = habit.currentValue >= habit.goal;
+  const isWeekly = habit.frequency === 'weekly';
+
+  const formatDays = (days: string[] | undefined) => {
+    if (!days || days.length === 0) return '';
+    return days.map(day => day.charAt(0).toUpperCase() + day.slice(1)).join(', ');
+  }
 
   return (
     <Card>
@@ -51,6 +57,11 @@ export function HabitCard({ habit, onUpdateValue, onToggleComplete, onEdit }: Ha
               </div>
           ) : (
             <CardTitle className="text-base font-medium">{habit.name}</CardTitle>
+          )}
+           {isWeekly && habit.daysOfWeek && habit.daysOfWeek.length > 0 && (
+            <p className="text-xs text-muted-foreground pt-1">
+              Repeats on: {formatDays(habit.daysOfWeek)}
+            </p>
           )}
         </div>
         <div className="flex items-center gap-2">

@@ -21,7 +21,7 @@ export function HabitCard({ habit }: HabitCardProps) {
         <div className="text-2xl font-bold">
           {habit.currentValue} / {habit.goal} <span className="text-sm text-muted-foreground">{habit.unit}</span>
         </div>
-        <Progress value={progress} className="mt-2 h-2" indicatorcolor={habit.color} />
+        <Progress value={progress} className="mt-2 h-2" style={{ '--indicator-color': habit.color } as React.CSSProperties} />
         <div className="flex items-center justify-end gap-2 mt-4">
             <Button variant="outline" size="icon" className="h-8 w-8">
                 <Minus className="h-4 w-4" />

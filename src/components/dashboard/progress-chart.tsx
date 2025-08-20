@@ -23,7 +23,7 @@ export function ProgressChart({ data }: ProgressChartProps) {
       <CardDescription>Number of habits completed each day this week.</CardDescription>
       <div className="h-[250px] w-full mt-4">
         <ChartContainer config={chartConfig} className="w-full h-full">
-          <BarChart accessibilityLayer data={data}>
+          <BarChart accessibilityLayer data={data} margin={{ right: 0 }}>
             <CartesianGrid vertical={false} />
             <XAxis
               dataKey="day"

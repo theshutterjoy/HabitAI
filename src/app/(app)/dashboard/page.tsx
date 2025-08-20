@@ -236,7 +236,7 @@ export default function DashboardPage() {
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <Button size="lg" className="hidden md:flex" onClick={() => setIsAiSheetOpen(true)}>
+              <Button size="lg" className="hidden md:flex bg-ai-gradient text-primary-foreground" onClick={() => setIsAiSheetOpen(true)}>
                   <Sparkles className="mr-2 h-5 w-5" />
                   AI Assistant
               </Button>

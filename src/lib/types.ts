@@ -22,6 +22,7 @@ export interface Habit {
 export interface WeeklyProgress {
   day: string;
   value: number;
+  date: string;
 }
 
 export interface DailyProgressRecord {

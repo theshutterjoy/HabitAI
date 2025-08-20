@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
@@ -32,7 +33,20 @@ export function ProgressChart({ data }: ProgressChartProps) {
               tickFormatter={(value) => value.slice(0, 3)}
             />
             <YAxis allowDecimals={false} />
-            <ChartTooltip content={<ChartTooltipContent />} />
+            <ChartTooltip 
+              cursor={false}
+              content={
+                <ChartTooltipContent 
+                  formatter={(value, name, props) => (
+                    <div className="flex flex-col gap-1">
+                      <span className="font-semibold">{new Date(props.payload.date).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}</span>
+                      <span>Completed: {value}</span>
+                    </div>
+                  )}
+                  labelFormatter={() => ''}
+                />
+              } 
+            />
             <Bar dataKey="value" fill="var(--color-value)" radius={4} />
           </BarChart>
         </ChartContainer>

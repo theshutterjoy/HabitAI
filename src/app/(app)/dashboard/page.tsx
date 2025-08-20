@@ -85,14 +85,6 @@ export default function DashboardPage() {
     setSelectedHabit(null);
   };
 
-  const updateHabitValue = (habitId: string, change: number) => {
-    setHabits(habits.map(h => 
-      h.id === habitId 
-        ? { ...h, currentValue: Math.max(0, h.currentValue + change) } 
-        : h
-    ));
-  };
-
   const toggleHabitCompletion = (habitId: string, isComplete: boolean) => {
     setHabits(habits.map(h => {
       if (h.id === habitId) {
@@ -123,7 +115,6 @@ export default function DashboardPage() {
           <HabitCard 
             key={habit.id} 
             habit={habit} 
-            onUpdateValue={updateHabitValue}
             onEdit={() => setSelectedHabit(habit)}
             onToggleComplete={toggleHabitCompletion}
           />

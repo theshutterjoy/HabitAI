@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import type { Habit } from '@/lib/types';
 import { Button } from '../ui/button';
-import { Minus, Plus, GlassWater, BookOpen, Dumbbell, Leaf, MoreHorizontal } from 'lucide-react';
+import { GlassWater, BookOpen, Dumbbell, Leaf, MoreHorizontal } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import {
   DropdownMenu,
@@ -16,7 +16,6 @@ import { Label } from '../ui/label';
 
 interface HabitCardProps {
   habit: Habit;
-  onUpdateValue: (habitId: string, change: number) => void;
   onToggleComplete: (habitId: string, isComplete: boolean) => void;
   onEdit: () => void;
 }
@@ -29,7 +28,7 @@ const iconMap: { [key: string]: LucideIcon } = {
 };
 
 
-export function HabitCard({ habit, onUpdateValue, onToggleComplete, onEdit }: HabitCardProps) {
+export function HabitCard({ habit, onToggleComplete, onEdit }: HabitCardProps) {
   const progress = Math.min((habit.currentValue / habit.goal) * 100, 100);
   const Icon = iconMap[habit.icon] || Leaf;
   const isComplete = habit.currentValue >= habit.goal;
@@ -86,16 +85,6 @@ export function HabitCard({ habit, onUpdateValue, onToggleComplete, onEdit }: Ha
           {habit.currentValue} / {habit.goal} <span className="text-sm text-muted-foreground">{habit.unit}</span>
         </div>
         <Progress value={progress} className="mt-2 h-2" style={{ '--indicator-color': habit.color } as React.CSSProperties} />
-        <div className="flex items-center justify-end gap-2 mt-4">
-            <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => onUpdateValue(habit.id, -1)}>
-                <Minus className="h-4 w-4" />
-                <span className="sr-only">Decrease</span>
-            </Button>
-            <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => onUpdateValue(habit.id, 1)}>
-                <Plus className="h-4 w-4" />
-                <span className="sr-only">Increase</span>
-            </Button>
-        </div>
       </CardContent>
     </Card>
   );

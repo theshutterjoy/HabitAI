@@ -18,6 +18,7 @@ interface HabitCardProps {
   habit: Habit;
   onToggleComplete: (habitId: string, isComplete: boolean) => void;
   onEdit: () => void;
+  isTodayView?: boolean;
 }
 
 const iconMap: { [key: string]: LucideIcon } = {
@@ -28,7 +29,7 @@ const iconMap: { [key: string]: LucideIcon } = {
 };
 
 
-export function HabitCard({ habit, onToggleComplete, onEdit }: HabitCardProps) {
+export function HabitCard({ habit, onToggleComplete, onEdit, isTodayView = false }: HabitCardProps) {
   const goal = habit.goal ?? 1;
   const progress = Math.min((habit.currentValue / goal) * 100, 100);
   const Icon = iconMap[habit.icon] || Leaf;
@@ -44,7 +45,7 @@ export function HabitCard({ habit, onToggleComplete, onEdit }: HabitCardProps) {
     <Card>
       <CardHeader className="flex flex-row items-start justify-between pb-2">
         <div className="space-y-1">
-          {habit.frequency === 'daily' ? (
+          {isTodayView ? (
               <div className="flex items-center space-x-2">
                 <Checkbox 
                   id={`complete-${habit.id}`} 
@@ -82,7 +83,7 @@ export function HabitCard({ habit, onToggleComplete, onEdit }: HabitCardProps) {
         </div>
       </CardHeader>
       <CardContent>
-        {habit.goal ? (
+        {habit.goal && habit.goal > 1 ? (
           <>
             <div className="text-2xl font-bold">
               {habit.currentValue} / {goal} <span className="text-sm text-muted-foreground">{habit.unit}</span>
@@ -90,9 +91,11 @@ export function HabitCard({ habit, onToggleComplete, onEdit }: HabitCardProps) {
             <Progress value={progress} className="mt-2 h-2" style={{ '--indicator-color': habit.color } as React.CSSProperties} />
           </>
         ) : (
-          <div className="text-sm font-medium text-muted-foreground">
-            {isComplete ? 'Completed' : 'Not completed'}
-          </div>
+           isTodayView ? (
+            <div className="text-sm font-medium text-muted-foreground h-7">
+                {isComplete ? 'Completed' : 'Not completed'}
+            </div>
+           ) : <div className="h-7" /> // Keep space for non-today, non-goal habits
         )}
       </CardContent>
     </Card>

@@ -40,7 +40,7 @@ export default function DashboardPage() {
 
       if (lastVisit !== today) {
         habitsToLoad = habitsToLoad.map(habit => 
-          habit.frequency === 'daily' ? { ...habit, currentValue: 0 } : habit
+          ({ ...habit, currentValue: 0 })
         );
         localStorage.setItem('lastVisit', today);
       }
@@ -108,19 +108,6 @@ export default function DashboardPage() {
 
   const renderHabitList = (habitList: Habit[], isTodayView: boolean) => {
     if (!isClient) return <p>Loading habits...</p>;
-
-    const habitGrid = (
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6 mt-6">
-        {habitList.map((habit) => (
-          <HabitCard
-            key={habit.id}
-            habit={habit}
-            onEdit={() => setSelectedHabit(habit)}
-            onToggleComplete={toggleHabitCompletion}
-          />
-        ))}
-      </div>
-    );
     
     if (habitList.length === 0) {
       return (
@@ -144,6 +131,7 @@ export default function DashboardPage() {
                   habit={habit}
                   onEdit={() => setSelectedHabit(habit)}
                   onToggleComplete={toggleHabitCompletion}
+                  isTodayView={true}
                 />
               ))}
             </div>
@@ -160,6 +148,7 @@ export default function DashboardPage() {
             habit={habit} 
             onEdit={() => setSelectedHabit(habit)}
             onToggleComplete={toggleHabitCompletion}
+            isTodayView={false}
           />
         ))}
       </div>

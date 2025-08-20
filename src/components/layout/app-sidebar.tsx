@@ -21,14 +21,14 @@ export default function AppSidebar() {
   ];
 
   return (
-    <Sidebar className="py-4 px-2">
-      <SidebarHeader>
+    <Sidebar>
+      <SidebarHeader className="py-4 px-2">
         <Link href="/dashboard" className="flex items-center gap-2">
           <BrainCircuit className="w-8 h-8 text-primary" />
           <h1 className="text-xl font-bold">HabitAI</h1>
         </Link>
       </SidebarHeader>
-      <SidebarContent>
+      <SidebarContent className="px-2">
         <SidebarMenu>
           {menuItems.map((item) => (
             <SidebarMenuItem key={item.href}>

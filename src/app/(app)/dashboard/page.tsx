@@ -17,6 +17,7 @@ import type { Habit, DayOfWeek } from '@/lib/types';
 import { generateHabitTip as generateHabitTipFlow } from '@/ai/flows/generate-habit-tip';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { TodayProgressCircle } from '@/components/dashboard/today-progress-circle';
 
 
 export const dynamic = 'force-dynamic';
@@ -88,7 +89,7 @@ export default function DashboardPage() {
   const toggleHabitCompletion = (habitId: string, isComplete: boolean) => {
     setHabits(habits.map(h => {
       if (h.id === habitId) {
-        return { ...h, currentValue: isComplete ? h.goal : 0 };
+        return { ...h, currentValue: isComplete ? (h.goal ?? 1) : 0 };
       }
       return h;
     }));
@@ -99,9 +100,28 @@ export default function DashboardPage() {
 
   const todaysHabits = habits.filter(h => h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay)));
   const weeklyHabits = habits.filter(h => h.frequency === 'weekly');
+  
+  const completedHabitsCount = todaysHabits.filter(h => h.currentValue >= (h.goal ?? 1)).length;
+  const totalTodaysHabits = todaysHabits.length;
+  const completionPercentage = totalTodaysHabits > 0 ? (completedHabitsCount / totalTodaysHabits) * 100 : 0;
 
-  const renderHabitList = (habitList: Habit[]) => {
+
+  const renderHabitList = (habitList: Habit[], isTodayView: boolean) => {
     if (!isClient) return <p>Loading habits...</p>;
+
+    const habitGrid = (
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6 mt-6">
+        {habitList.map((habit) => (
+          <HabitCard
+            key={habit.id}
+            habit={habit}
+            onEdit={() => setSelectedHabit(habit)}
+            onToggleComplete={toggleHabitCompletion}
+          />
+        ))}
+      </div>
+    );
+    
     if (habitList.length === 0) {
       return (
         <p className="text-muted-foreground col-span-full mt-4">
@@ -109,6 +129,29 @@ export default function DashboardPage() {
         </p>
       );
     }
+    
+    if (isTodayView) {
+      return (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8 mt-6">
+          <div className="lg:col-span-1">
+             <TodayProgressCircle percentage={completionPercentage} />
+          </div>
+          <div className="lg:col-span-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+              {habitList.map((habit) => (
+                <HabitCard
+                  key={habit.id}
+                  habit={habit}
+                  onEdit={() => setSelectedHabit(habit)}
+                  onToggleComplete={toggleHabitCompletion}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     return (
        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mt-6">
         {habitList.map((habit) => (
@@ -153,10 +196,10 @@ export default function DashboardPage() {
               <TabsTrigger value="weekly">Weekly</TabsTrigger>
             </TabsList>
             <TabsContent value="today">
-              {renderHabitList(todaysHabits)}
+              {renderHabitList(todaysHabits, true)}
             </TabsContent>
             <TabsContent value="weekly">
-              {renderHabitList(weeklyHabits)}
+              {renderHabitList(weeklyHabits, false)}
             </TabsContent>
           </Tabs>
 

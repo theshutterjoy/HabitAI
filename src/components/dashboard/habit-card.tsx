@@ -11,10 +11,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Checkbox } from '../ui/checkbox';
+import { Label } from '../ui/label';
 
 interface HabitCardProps {
   habit: Habit;
   onUpdateValue: (habitId: string, change: number) => void;
+  onToggleComplete: (habitId: string, isComplete: boolean) => void;
   onEdit: () => void;
 }
 
@@ -26,14 +29,30 @@ const iconMap: { [key: string]: LucideIcon } = {
 };
 
 
-export function HabitCard({ habit, onUpdateValue, onEdit }: HabitCardProps) {
+export function HabitCard({ habit, onUpdateValue, onToggleComplete, onEdit }: HabitCardProps) {
   const progress = Math.min((habit.currentValue / habit.goal) * 100, 100);
   const Icon = iconMap[habit.icon] || Leaf;
+  const isComplete = habit.currentValue >= habit.goal;
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between pb-2">
-        <CardTitle className="text-base font-medium">{habit.name}</CardTitle>
+      <CardHeader className="flex flex-row items-start justify-between pb-2">
+        <div className="space-y-1">
+          {habit.frequency === 'daily' ? (
+              <div className="flex items-center space-x-2">
+                <Checkbox 
+                  id={`complete-${habit.id}`} 
+                  checked={isComplete}
+                  onCheckedChange={(checked) => onToggleComplete(habit.id, !!checked)}
+                />
+                <Label htmlFor={`complete-${habit.id}`} className="text-base font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
+                  {habit.name}
+                </Label>
+              </div>
+          ) : (
+            <CardTitle className="text-base font-medium">{habit.name}</CardTitle>
+          )}
+        </div>
         <div className="flex items-center gap-2">
           <Icon className="h-5 w-5 text-muted-foreground" style={{ color: habit.color }} />
            <DropdownMenu>

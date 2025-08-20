@@ -33,11 +33,19 @@ export default function DashboardPage() {
     setIsClient(true);
     try {
       const storedHabits = localStorage.getItem('habits');
-      if (storedHabits) {
-        setHabits(JSON.parse(storedHabits));
-      } else {
-        setHabits(initialHabits);
+      const lastVisit = localStorage.getItem('lastVisit');
+      const today = new Date().toDateString();
+
+      let habitsToLoad: Habit[] = storedHabits ? JSON.parse(storedHabits) : initialHabits;
+
+      if (lastVisit !== today) {
+        habitsToLoad = habitsToLoad.map(habit => 
+          habit.frequency === 'daily' ? { ...habit, currentValue: 0 } : habit
+        );
+        localStorage.setItem('lastVisit', today);
       }
+      
+      setHabits(habitsToLoad);
     } catch (error) {
         console.error("Failed to parse habits from localStorage", error);
         setHabits(initialHabits);
@@ -86,6 +94,15 @@ export default function DashboardPage() {
     ));
   };
 
+  const toggleHabitCompletion = (habitId: string, isComplete: boolean) => {
+    setHabits(habits.map(h => {
+      if (h.id === habitId) {
+        return { ...h, currentValue: isComplete ? h.goal : 0 };
+      }
+      return h;
+    }));
+  };
+
   const filteredHabits = habits.filter(habit => habit.frequency === view);
 
 
@@ -130,6 +147,7 @@ export default function DashboardPage() {
                 habit={habit} 
                 onUpdateValue={updateHabitValue}
                 onEdit={() => setSelectedHabit(habit)}
+                onToggleComplete={toggleHabitCompletion}
               />
             )) : <p>Loading habits...</p>}
             {isClient && filteredHabits.length === 0 && (

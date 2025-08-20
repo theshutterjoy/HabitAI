@@ -11,8 +11,8 @@ export interface Habit {
   name: string;
   // Storing the icon name as a string
   icon: string;
-  goal: number;
-  unit: string;
+  goal?: number;
+  unit?: string;
   frequency: 'daily' | 'weekly';
   currentValue: number;
   color: string;

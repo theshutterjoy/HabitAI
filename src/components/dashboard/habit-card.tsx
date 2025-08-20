@@ -29,9 +29,10 @@ const iconMap: { [key: string]: LucideIcon } = {
 
 
 export function HabitCard({ habit, onToggleComplete, onEdit }: HabitCardProps) {
-  const progress = Math.min((habit.currentValue / habit.goal) * 100, 100);
+  const goal = habit.goal ?? 1;
+  const progress = Math.min((habit.currentValue / goal) * 100, 100);
   const Icon = iconMap[habit.icon] || Leaf;
-  const isComplete = habit.currentValue >= habit.goal;
+  const isComplete = habit.currentValue >= goal;
   const isWeekly = habit.frequency === 'weekly';
 
   const formatDays = (days: string[] | undefined) => {
@@ -81,10 +82,18 @@ export function HabitCard({ habit, onToggleComplete, onEdit }: HabitCardProps) {
         </div>
       </CardHeader>
       <CardContent>
-        <div className="text-2xl font-bold">
-          {habit.currentValue} / {habit.goal} <span className="text-sm text-muted-foreground">{habit.unit}</span>
-        </div>
-        <Progress value={progress} className="mt-2 h-2" style={{ '--indicator-color': habit.color } as React.CSSProperties} />
+        {habit.goal ? (
+          <>
+            <div className="text-2xl font-bold">
+              {habit.currentValue} / {goal} <span className="text-sm text-muted-foreground">{habit.unit}</span>
+            </div>
+            <Progress value={progress} className="mt-2 h-2" style={{ '--indicator-color': habit.color } as React.CSSProperties} />
+          </>
+        ) : (
+          <div className="text-sm font-medium text-muted-foreground">
+            {isComplete ? 'Completed' : 'Not completed'}
+          </div>
+        )}
       </CardContent>
     </Card>
   );

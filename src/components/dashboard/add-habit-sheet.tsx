@@ -65,7 +65,7 @@ export function AddHabitSheet({ onAddHabit, open, onOpenChange }: AddHabitSheetP
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name || !goal || !unit || !frequency || !selectedIcon) return;
+    if (!name || !frequency || !selectedIcon) return;
     if (frequency === 'weekly' && selectedDays.length === 0) {
         // Here you might want to show an error to the user
         alert("Please select at least one day for a weekly habit.");
@@ -74,7 +74,7 @@ export function AddHabitSheet({ onAddHabit, open, onOpenChange }: AddHabitSheetP
 
     onAddHabit({
       name,
-      goal: parseInt(goal, 10),
+      goal: goal ? parseInt(goal, 10) : 1,
       unit,
       frequency,
       icon: selectedIcon,
@@ -109,7 +109,7 @@ export function AddHabitSheet({ onAddHabit, open, onOpenChange }: AddHabitSheetP
               </Label>
               <Input
                 id="name"
-                placeholder="e.g., Drink 8 glasses of water"
+                placeholder="e.g., Drink water"
                 className="col-span-3"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -123,11 +123,10 @@ export function AddHabitSheet({ onAddHabit, open, onOpenChange }: AddHabitSheetP
               <Input
                 id="goal"
                 type="number"
-                placeholder="e.g., 8"
+                placeholder="e.g., 8 (optional)"
                 className="col-span-3"
                 value={goal}
                 onChange={(e) => setGoal(e.target.value)}
-                required
               />
             </div>
             <div className="grid grid-cols-4 items-center gap-4">
@@ -136,11 +135,10 @@ export function AddHabitSheet({ onAddHabit, open, onOpenChange }: AddHabitSheetP
               </Label>
               <Input
                 id="unit"
-                placeholder="e.g., glasses"
+                placeholder="e.g., glasses (optional)"
                 className="col-span-3"
                 value={unit}
                 onChange={(e) => setUnit(e.target.value)}
-                required
               />
             </div>
             <div className="grid grid-cols-4 items-center gap-4">

@@ -3,21 +3,31 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import type { Habit } from '@/lib/types';
 import { Button } from '../ui/button';
-import { Minus, Plus } from 'lucide-react';
+import { Minus, Plus, GlassWater, BookOpen, Dumbbell, Leaf } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 
 interface HabitCardProps {
   habit: Habit;
   onUpdateValue: (habitId: string, change: number) => void;
 }
 
+const iconMap: { [key: string]: LucideIcon } = {
+  GlassWater,
+  BookOpen,
+  Dumbbell,
+  Leaf,
+};
+
+
 export function HabitCard({ habit, onUpdateValue }: HabitCardProps) {
   const progress = Math.min((habit.currentValue / habit.goal) * 100, 100);
+  const Icon = iconMap[habit.icon] || Leaf;
 
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <CardTitle className="text-base font-medium">{habit.name}</CardTitle>
-        <habit.icon className="h-5 w-5 text-muted-foreground" style={{ color: habit.color }} />
+        <Icon className="h-5 w-5 text-muted-foreground" style={{ color: habit.color }} />
       </CardHeader>
       <CardContent>
         <div className="text-2xl font-bold">

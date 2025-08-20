@@ -20,14 +20,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import type { Habit } from '@/lib/types';
-import { BookOpen, Dumbbell, GlassWater, Leaf } from 'lucide-react';
-
-const iconMap = {
-  GlassWater,
-  BookOpen,
-  Dumbbell,
-  Leaf,
-};
 
 interface AddHabitSheetProps {
   children: React.ReactNode;
@@ -54,7 +46,7 @@ export function AddHabitSheet({ onAddHabit, children }: AddHabitSheetProps) {
       goal: parseInt(goal, 10),
       unit,
       frequency,
-      icon: iconMap[selectedIcon as keyof typeof iconMap],
+      icon: selectedIcon,
       color: `hsl(var(--chart-${(Math.floor(Math.random() * 5) + 1)}))`,
     });
 

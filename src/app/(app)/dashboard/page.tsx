@@ -22,7 +22,25 @@ export const dynamic = 'force-dynamic';
 
 export default function DashboardPage() {
   const [tip, setTip] = useState('');
-  const [habits, setHabits] = useState<Habit[]>(initialHabits);
+  const [habits, setHabits] = useState<Habit[]>([]);
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+    const storedHabits = localStorage.getItem('habits');
+    if (storedHabits) {
+      setHabits(JSON.parse(storedHabits));
+    } else {
+      setHabits(initialHabits);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isClient) {
+      localStorage.setItem('habits', JSON.stringify(habits));
+    }
+  }, [habits, isClient]);
+
 
   useEffect(() => {
     async function getTip() {
@@ -70,9 +88,9 @@ export default function DashboardPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
-          {habits.map((habit) => (
+          {isClient ? habits.map((habit) => (
             <HabitCard key={habit.id} habit={habit} onUpdateValue={updateHabitValue} />
-          ))}
+          )) : <p>Loading habits...</p>}
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8">

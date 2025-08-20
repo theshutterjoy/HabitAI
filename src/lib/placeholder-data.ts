@@ -1,11 +1,10 @@
 import type { Habit, WeeklyProgress } from './types';
-import { BookOpen, Dumbbell, GlassWater, Leaf } from 'lucide-react';
 
 export const habits: Habit[] = [
   {
     id: '1',
     name: 'Drink Water',
-    icon: GlassWater,
+    icon: 'GlassWater',
     goal: 8,
     unit: 'glasses',
     frequency: 'daily',
@@ -15,7 +14,7 @@ export const habits: Habit[] = [
   {
     id: '2',
     name: 'Read Book',
-    icon: BookOpen,
+    icon: 'BookOpen',
     goal: 30,
     unit: 'minutes',
     frequency: 'daily',
@@ -25,7 +24,7 @@ export const habits: Habit[] = [
   {
     id: '3',
     name: 'Workout',
-    icon: Dumbbell,
+    icon: 'Dumbbell',
     goal: 3,
     unit: 'times',
     frequency: 'weekly',
@@ -35,7 +34,7 @@ export const habits: Habit[] = [
   {
     id: '4',
     name: 'Meditate',
-    icon: Leaf,
+    icon: 'Leaf',
     goal: 15,
     unit: 'minutes',
     frequency: 'daily',

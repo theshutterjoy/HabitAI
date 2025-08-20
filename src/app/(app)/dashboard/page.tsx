@@ -12,12 +12,19 @@ import {
   habits as initialHabits,
   weeklyProgressData,
 } from '@/lib/placeholder-data';
-import { Lightbulb, Plus } from 'lucide-react';
+import { Lightbulb, Plus, Sparkles } from 'lucide-react';
 import type { Habit, DayOfWeek, DailyProgressRecord } from '@/lib/types';
 import { generateHabitTip as generateHabitTipFlow } from '@/ai/flows/generate-habit-tip';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DailyProgress } from '@/components/dashboard/daily-progress';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +34,7 @@ export default function DashboardPage() {
   const [isClient, setIsClient] = useState(false);
   const [selectedHabit, setSelectedHabit] = useState<Habit | null>(null);
   const [isAddSheetOpen, setIsAddSheetOpen] = useState(false);
+  const [isAiSheetOpen, setIsAiSheetOpen] = useState(false);
   const [dailyProgressHistory, setDailyProgressHistory] = useState<DailyProgressRecord[]>([]);
 
   useEffect(() => {
@@ -213,6 +221,11 @@ export default function DashboardPage() {
         onDeleteHabit={deleteHabit}
         onOpenChange={(isOpen) => !isOpen && setSelectedHabit(null)}
       />
+      <Dialog open={isAiSheetOpen} onOpenChange={setIsAiSheetOpen}>
+        <DialogContent className="max-w-md">
+            <AIInsights />
+        </DialogContent>
+      </Dialog>
         <div className="grid gap-6 md:gap-8">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div>
@@ -222,10 +235,16 @@ export default function DashboardPage() {
                 <span>{tip || 'Loading tip...'}</span>
               </p>
             </div>
+            <div className="flex items-center gap-2">
+              <Button size="lg" className="hidden md:flex" onClick={() => setIsAiSheetOpen(true)}>
+                  <Sparkles className="mr-2 h-5 w-5" />
+                  AI Assistant
+              </Button>
               <Button size="lg" className="hidden md:flex" onClick={() => setIsAddSheetOpen(true)}>
                   <Plus className="mr-2 h-5 w-5" />
                   Add New Habit
               </Button>
+            </div>
           </div>
           
            <Tabs defaultValue="today" className="w-full">

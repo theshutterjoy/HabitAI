@@ -4,16 +4,14 @@
 import { useState, useEffect } from 'react';
 import { AddHabitSheet } from '@/components/dashboard/add-habit-sheet';
 import { EditHabitSheet } from '@/components/dashboard/edit-habit-sheet';
-import { AIInsights } from '@/components/dashboard/ai-insights';
 import { HabitCard } from '@/components/dashboard/habit-card';
 import { ProgressChart } from '@/components/dashboard/progress-chart';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   habits as initialHabits,
 } from '@/lib/placeholder-data';
-import { Lightbulb, Plus, Sparkles } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import type { Habit, DayOfWeek, DailyProgressRecord, WeeklyProgress } from '@/lib/types';
-import { generateHabitTip as generateHabitTipFlow } from '@/ai/flows/generate-habit-tip';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DailyProgress } from '@/components/dashboard/daily-progress';
@@ -26,18 +24,18 @@ import {
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import { subDays, format } from 'date-fns';
+import { HabitHistoryDialog } from '@/components/dashboard/habit-history-dialog';
 
 
 export const dynamic = 'force-dynamic';
 
 export default function DashboardPage() {
-  const [tip, setTip] = useState('');
   const [habits, setHabits] = useState<Habit[]>([]);
   const [isClient, setIsClient] = useState(false);
   const [selectedHabit, setSelectedHabit] = useState<Habit | null>(null);
   const [isAddSheetOpen, setIsAddSheetOpen] = useState(false);
-  const [isAiSheetOpen, setIsAiSheetOpen] = useState(false);
   const [dailyProgressHistory, setDailyProgressHistory] = useState<DailyProgressRecord[]>([]);
+  const [selectedHistoryRecord, setSelectedHistoryRecord] = useState<DailyProgressRecord | null>(null);
 
   useEffect(() => {
     setIsClient(true);
@@ -64,7 +62,12 @@ export default function DashboardPage() {
           const completionPercentage = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
           
           const existingRecordIndex = historyToLoad.findIndex(r => r.date === yesterdayString);
-          const newRecord: DailyProgressRecord = { date: yesterdayString, completionPercentage, completedCount };
+          const newRecord: DailyProgressRecord = { 
+            date: yesterdayString, 
+            completionPercentage, 
+            completedCount,
+            habits: habitsToLoad 
+          };
 
           if (existingRecordIndex > -1) {
             historyToLoad[existingRecordIndex] = newRecord;
@@ -115,7 +118,12 @@ export default function DashboardPage() {
       setDailyProgressHistory(prevHistory => {
         const historyCopy = [...prevHistory];
         const todayIndex = historyCopy.findIndex(r => r.date === todayString);
-        const newRecord = { date: todayString, completionPercentage, completedCount: completedHabitsCount };
+        const newRecord: DailyProgressRecord = { 
+          date: todayString, 
+          completionPercentage, 
+          completedCount: completedHabitsCount,
+          habits: habits
+        };
         
         if (todayIndex > -1) {
           historyCopy[todayIndex] = newRecord;
@@ -130,15 +138,6 @@ export default function DashboardPage() {
       });
     }
   }, [habits, isClient, completionPercentage, completedHabitsCount]);
-
-
-  useEffect(() => {
-    async function getTip() {
-      const { tip } = await generateHabitTipFlow();
-      setTip(tip);
-    }
-    getTip();
-  }, []);
 
   const addHabit = (newHabit: Omit<Habit, 'id' | 'currentValue'>) => {
     const habitToAdd: Habit = {
@@ -167,6 +166,13 @@ export default function DashboardPage() {
       return h;
     }));
   };
+
+  const handleDayClick = (date: string) => {
+    const record = dailyProgressHistory.find(r => r.date === date);
+    if (record) {
+      setSelectedHistoryRecord(record);
+    }
+  };
   
   const renderHabitList = (habitList: Habit[], isTodayView: boolean) => {
     if (!isClient) return <p>Loading habits...</p>;
@@ -182,7 +188,11 @@ export default function DashboardPage() {
     if (isTodayView) {
       return (
         <>
-        <DailyProgress percentage={completionPercentage} history={dailyProgressHistory} />
+        <DailyProgress 
+          percentage={completionPercentage} 
+          history={dailyProgressHistory}
+          onDayClick={handleDayClick}
+        />
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6 mt-6">
           {habitList.map((habit) => (
             <HabitCard
@@ -233,40 +243,16 @@ export default function DashboardPage() {
         onDeleteHabit={deleteHabit}
         onOpenChange={(isOpen) => !isOpen && setSelectedHabit(null)}
       />
-      <Dialog open={isAiSheetOpen} onOpenChange={setIsAiSheetOpen}>
-        <DialogContent className="max-w-md">
-           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-                <Sparkles className="text-accent" />
-                AI Assistant
-            </DialogTitle>
-            <DialogDescription>
-                Get personalized insights and recommendations.
-            </DialogDescription>
-          </DialogHeader>
-          <AIInsights />
-        </DialogContent>
-      </Dialog>
+       <HabitHistoryDialog 
+        record={selectedHistoryRecord}
+        onOpenChange={(isOpen) => !isOpen && setSelectedHistoryRecord(null)}
+       />
         <div className="grid gap-6 md:gap-8">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div>
               <h1 className="text-3xl font-bold tracking-tight">Welcome, Alex</h1>
-              <p className="text-muted-foreground flex items-center gap-2 mt-1">
-                <Lightbulb className="w-4 h-4 text-accent" />
-                <span>{tip || 'Loading tip...'}</span>
-              </p>
             </div>
             <div className="flex items-center gap-2">
-              <Button size="lg" className={cn(
-                  "hidden md:inline-flex relative p-0.5 overflow-hidden rounded-md group",
-                  "bg-transparent text-foreground"
-                )} onClick={() => setIsAiSheetOpen(true)}>
-                  <span className="absolute inset-[-1000%] animate-[spin_4s_linear_infinite] bg-ai-gradient group-hover:animate-[spin_2s_linear_infinite]" />
-                  <div className="inline-flex h-full w-full items-center justify-center rounded-[calc(theme(borderRadius.md)-2px)] bg-background px-8 py-2.5 text-sm font-medium backdrop-blur-3xl">
-                    <Sparkles className="mr-2 h-5 w-5" />
-                    AI Assistant
-                  </div>
-              </Button>
               <Button size="lg" className="hidden md:flex" onClick={() => setIsAddSheetOpen(true)}>
                   <Plus className="mr-2 h-5 w-5" />
                   Add New Habit
@@ -300,16 +286,6 @@ export default function DashboardPage() {
           
           {/* Floating Action Buttons for Mobile */}
           <div className="md:hidden fixed bottom-6 right-6 z-50 flex flex-col items-center gap-4">
-              <Button 
-                className="h-14 w-14 rounded-full shadow-lg relative p-0.5 overflow-hidden group bg-transparent text-foreground" 
-                onClick={() => setIsAiSheetOpen(true)}
-              >
-                  <span className="absolute inset-[-1000%] animate-[spin_4s_linear_infinite] bg-ai-gradient group-hover:animate-[spin_2s_linear_infinite]" />
-                  <div className="inline-flex h-full w-full items-center justify-center rounded-full bg-background backdrop-blur-3xl">
-                    <Sparkles className="h-7 w-7" />
-                  </div>
-                  <span className="sr-only">AI Assistant</span>
-              </Button>
               <Button className="h-16 w-16 rounded-full shadow-lg" onClick={() => setIsAddSheetOpen(true)}>
                   <Plus className="h-8 w-8" />
                   <span className="sr-only">Add New Habit</span>

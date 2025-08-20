@@ -29,6 +29,7 @@ export interface DailyProgressRecord {
     date: string;
     completionPercentage: number;
     completedCount: number;
+    habits: Habit[];
 }
 
     

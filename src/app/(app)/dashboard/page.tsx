@@ -200,7 +200,7 @@ export default function DashboardPage() {
     }
 
     return (
-       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mt-6">
+       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6 mt-6">
         {habitList.map((habit) => (
           <HabitCard 
             key={habit.id} 
@@ -277,8 +277,8 @@ export default function DashboardPage() {
             </TabsContent>
           </Tabs>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8">
-            <Card className="lg:col-span-2">
+          <div className="grid grid-cols-1 gap-6 md:gap-8">
+            <Card>
               <CardHeader>
                 <CardTitle>Weekly Consistency</CardTitle>
               </CardHeader>
@@ -309,5 +309,7 @@ export default function DashboardPage() {
         </div>
       </>
   );
+
+    
 
     

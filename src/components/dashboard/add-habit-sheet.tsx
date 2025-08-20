@@ -20,6 +20,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import type { Habit, DayOfWeek } from '@/lib/types';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { cn } from '@/lib/utils';
 
 interface AddHabitSheetProps {
   onAddHabit: (newHabit: Omit<Habit, 'id' | 'currentValue'>) => void;
@@ -47,6 +49,8 @@ export function AddHabitSheet({ onAddHabit, open, onOpenChange }: AddHabitSheetP
   const [selectedDays, setSelectedDays] = useState<DayOfWeek[]>([]);
   
   const [selectedIcon, setSelectedIcon] = useState('GlassWater');
+  const isMobile = useIsMobile();
+
 
   const toggleDay = (day: DayOfWeek) => {
     setSelectedDays(prev => 
@@ -93,7 +97,10 @@ export function AddHabitSheet({ onAddHabit, open, onOpenChange }: AddHabitSheetP
       }
       onOpenChange(isOpen);
     }}>
-      <SheetContent>
+      <SheetContent 
+        side={isMobile ? 'bottom' : 'right'}
+        className={cn(isMobile ? 'rounded-t-lg' : '')}
+      >
         <form onSubmit={handleSubmit}>
           <SheetHeader>
             <SheetTitle>Create a New Habit</SheetTitle>

@@ -39,10 +39,10 @@ export function HabitHistoryDialog({ record, onOpenChange }: HabitHistoryDialogP
   const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
   const selectedDay = record ? dayMap[new Date(record.date).getDay()] : undefined;
   
-  const habitsForSelectedDay = record?.habits.filter(h => 
+  const habitsForSelectedDay = (record?.habits ?? []).filter(h => 
     h.frequency === 'daily' || 
     (h.frequency === 'weekly' && h.daysOfWeek?.includes(selectedDay!))
-  ) ?? [];
+  );
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>

@@ -48,15 +48,8 @@ export function AIInsights() {
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Sparkles className="text-accent" />
-          AI Assistant
-        </CardTitle>
-        <CardDescription>Get personalized insights and recommendations.</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <Card className="border-none shadow-none">
+      <CardContent className="space-y-4 p-0 pt-4">
         <div className="space-y-2">
           <Button onClick={handleAnalyze} disabled={isLoadingAnalysis} className="w-full">
             <Lightbulb className="mr-2 h-4 w-4" />

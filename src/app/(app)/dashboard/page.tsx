@@ -7,7 +7,7 @@ import { EditHabitSheet } from '@/components/dashboard/edit-habit-sheet';
 import { AIInsights } from '@/components/dashboard/ai-insights';
 import { HabitCard } from '@/components/dashboard/habit-card';
 import { ProgressChart } from '@/components/dashboard/progress-chart';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   habits as initialHabits,
   weeklyProgressData,
@@ -21,6 +21,7 @@ import { DailyProgress } from '@/components/dashboard/daily-progress';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -224,7 +225,16 @@ export default function DashboardPage() {
       />
       <Dialog open={isAiSheetOpen} onOpenChange={setIsAiSheetOpen}>
         <DialogContent className="max-w-md">
-            <AIInsights />
+           <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+                <Sparkles className="text-accent" />
+                AI Assistant
+            </DialogTitle>
+            <DialogDescription>
+                Get personalized insights and recommendations.
+            </DialogDescription>
+          </DialogHeader>
+          <AIInsights />
         </DialogContent>
       </Dialog>
         <div className="grid gap-6 md:gap-8">
@@ -300,5 +310,3 @@ export default function DashboardPage() {
       </>
   );
 }
-
-    

@@ -25,6 +25,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import { cn } from '@/lib/utils';
 
 export const dynamic = 'force-dynamic';
 
@@ -236,9 +237,17 @@ export default function DashboardPage() {
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <Button size="lg" className="hidden md:flex bg-ai-gradient text-primary-foreground" onClick={() => setIsAiSheetOpen(true)}>
-                  <Sparkles className="mr-2 h-5 w-5" />
-                  AI Assistant
+              <Button size="lg" className={cn(
+                  "hidden md:flex relative p-[2px] overflow-hidden rounded-md",
+                  "bg-transparent text-foreground",
+                  "before:absolute before:inset-[-200%] before:w-[400%] before:h-[400%] before:content-['']",
+                  "before:animate-[spin_4s_linear_infinite] before:bg-ai-gradient",
+                  "after:absolute after:inset-[2px] after:rounded-[calc(theme(borderRadius.md)-2px)] after:content-[''] after:bg-background"
+                )} onClick={() => setIsAiSheetOpen(true)}>
+                  <div className="z-10 flex items-center gap-2">
+                    <Sparkles className="h-5 w-5" />
+                    AI Assistant
+                  </div>
               </Button>
               <Button size="lg" className="hidden md:flex" onClick={() => setIsAddSheetOpen(true)}>
                   <Plus className="mr-2 h-5 w-5" />

@@ -10,7 +10,7 @@ export default {
   theme: {
     extend: {
       backgroundImage: {
-        'ai-gradient': 'linear-gradient(to right, hsl(var(--primary)), hsl(var(--accent)))',
+        'ai-gradient': 'conic-gradient(from 180deg at 50% 50%, hsl(var(--primary)) 0deg, hsl(var(--accent)) 50%, hsl(var(--primary)) 360deg)',
       },
       fontFamily: {
         body: ['Inter', 'sans-serif'],

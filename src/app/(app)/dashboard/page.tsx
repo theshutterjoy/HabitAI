@@ -10,10 +10,9 @@ import { ProgressChart } from '@/components/dashboard/progress-chart';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   habits as initialHabits,
-  weeklyProgressData,
 } from '@/lib/placeholder-data';
 import { Lightbulb, Plus, Sparkles } from 'lucide-react';
-import type { Habit, DayOfWeek, DailyProgressRecord } from '@/lib/types';
+import type { Habit, DayOfWeek, DailyProgressRecord, WeeklyProgress } from '@/lib/types';
 import { generateHabitTip as generateHabitTipFlow } from '@/ai/flows/generate-habit-tip';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -24,9 +23,10 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import { subDays, format } from 'date-fns';
+
 
 export const dynamic = 'force-dynamic';
 
@@ -64,7 +64,7 @@ export default function DashboardPage() {
           const completionPercentage = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
           
           const existingRecordIndex = historyToLoad.findIndex(r => r.date === yesterdayString);
-          const newRecord: DailyProgressRecord = { date: yesterdayString, completionPercentage };
+          const newRecord: DailyProgressRecord = { date: yesterdayString, completionPercentage, completedCount };
 
           if (existingRecordIndex > -1) {
             historyToLoad[existingRecordIndex] = newRecord;
@@ -101,7 +101,6 @@ export default function DashboardPage() {
   const todayDay = isClient ? dayMap[new Date().getDay()] : 'sun';
 
   const todaysHabits = habits.filter(h => h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay)));
-  const weeklyHabits = habits.filter(h => h.frequency === 'weekly');
   
   const completedHabitsCount = todaysHabits.filter(h => h.currentValue >= (h.goal ?? 1)).length;
   const totalTodaysHabits = todaysHabits.length;
@@ -116,7 +115,7 @@ export default function DashboardPage() {
       setDailyProgressHistory(prevHistory => {
         const historyCopy = [...prevHistory];
         const todayIndex = historyCopy.findIndex(r => r.date === todayString);
-        const newRecord = { date: todayString, completionPercentage };
+        const newRecord = { date: todayString, completionPercentage, completedCount: completedHabitsCount };
         
         if (todayIndex > -1) {
           historyCopy[todayIndex] = newRecord;
@@ -130,7 +129,7 @@ export default function DashboardPage() {
         return historyCopy.slice(-90);
       });
     }
-  }, [habits, isClient, completionPercentage]);
+  }, [habits, isClient, completionPercentage, completedHabitsCount]);
 
 
   useEffect(() => {
@@ -213,6 +212,17 @@ export default function DashboardPage() {
       </div>
     )
   }
+  
+    const weeklyChartData: WeeklyProgress[] = Array.from({ length: 7 }).map((_, i) => {
+        const date = subDays(new Date(), i);
+        const dateString = date.toDateString();
+        const record = dailyProgressHistory.find(r => r.date === dateString);
+        return {
+            date: date.toISOString(),
+            day: format(date, 'E'),
+            value: record?.completedCount ?? 0,
+        };
+    }).reverse();
 
   return (
     <>
@@ -273,7 +283,7 @@ export default function DashboardPage() {
               {renderHabitList(todaysHabits, true)}
             </TabsContent>
             <TabsContent value="weekly">
-              {renderHabitList(weeklyHabits, false)}
+              {renderHabitList(habits, false)}
             </TabsContent>
           </Tabs>
 
@@ -283,7 +293,7 @@ export default function DashboardPage() {
                 <CardTitle>Weekly Consistency</CardTitle>
               </CardHeader>
               <CardContent>
-                <ProgressChart data={weeklyProgressData} />
+                <ProgressChart data={weeklyChartData} />
               </CardContent>
             </Card>
           </div>
@@ -308,7 +318,5 @@ export default function DashboardPage() {
         </div>
       </>
   );
-
-    
 
     

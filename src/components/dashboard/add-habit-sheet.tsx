@@ -204,6 +204,9 @@ export function AddHabitSheet({ onAddHabit, open, onOpenChange }: AddHabitSheetP
                   <SelectItem value="BookOpen">Reading</SelectItem>
                   <SelectItem value="Dumbbell">Workout</SelectItem>
                   <SelectItem value="Leaf">Meditation</SelectItem>
+                  <SelectItem value="Apple">Eat Healthy</SelectItem>
+                  <SelectItem value="Bed">Sleep</SelectItem>
+                  <SelectItem value="Bike">Cycling</SelectItem>
                 </SelectContent>
               </Select>
             </div>

@@ -2,7 +2,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { Habit } from '@/lib/types';
 import { Button } from '../ui/button';
-import { GlassWater, BookOpen, Dumbbell, Leaf, MoreHorizontal, CheckCircle2 } from 'lucide-react';
+import { GlassWater, BookOpen, Dumbbell, Leaf, MoreHorizontal, CheckCircle2, Apple, Bed, Bike } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import {
   DropdownMenu,
@@ -27,6 +27,9 @@ const iconMap: { [key: string]: LucideIcon } = {
   BookOpen,
   Dumbbell,
   Leaf,
+  Apple,
+  Bed,
+  Bike,
 };
 
 

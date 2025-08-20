@@ -53,20 +53,23 @@ export default function DashboardPage() {
       let historyToLoad: DailyProgressRecord[] = storedHistory ? JSON.parse(storedHistory) : [];
 
       if (lastVisit && lastVisit !== today && lastVisit === yesterdayString) {
-          // Calculate yesterday's progress before resetting habits
           const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
           const yesterdayDay = dayMap[yesterday.getDay()];
-          const yesterdaysHabits = habitsToLoad.filter(h => h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(yesterdayDay)));
-          const completedCount = yesterdaysHabits.filter(h => h.currentValue >= (h.goal ?? 1)).length;
-          const totalCount = yesterdaysHabits.length;
+          
+          // Use the habits from yesterday's record for calculation, not the reset ones.
+          const existingRecordIndex = historyToLoad.findIndex(r => r.date === yesterdayString);
+          const yesterdaysHabitsState = existingRecordIndex > -1 ? historyToLoad[existingRecordIndex].habits : habitsToLoad;
+
+          const activeYesterdaysHabits = yesterdaysHabitsState.filter(h => h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(yesterdayDay)));
+          const completedCount = activeYesterdaysHabits.filter(h => h.currentValue >= (h.goal ?? 1)).length;
+          const totalCount = activeYesterdaysHabits.length;
           const completionPercentage = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
           
-          const existingRecordIndex = historyToLoad.findIndex(r => r.date === yesterdayString);
           const newRecord: DailyProgressRecord = { 
             date: yesterdayString, 
             completionPercentage, 
             completedCount,
-            habits: habitsToLoad 
+            habits: yesterdaysHabitsState 
           };
 
           if (existingRecordIndex > -1) {
@@ -75,7 +78,6 @@ export default function DashboardPage() {
             historyToLoad.push(newRecord);
           }
           
-          // Keep history for the last 90 days
           historyToLoad = historyToLoad.slice(-90);
           setDailyProgressHistory(historyToLoad);
           localStorage.setItem('dailyProgressHistory', JSON.stringify(historyToLoad));
@@ -89,7 +91,6 @@ export default function DashboardPage() {
       }
       
       setHabits(habitsToLoad);
-      // Initialize with history from storage, today's record will be added/updated in the next effect
       if (storedHistory) {
         setDailyProgressHistory(JSON.parse(storedHistory));
       }
@@ -113,7 +114,6 @@ export default function DashboardPage() {
     if (isClient) {
       localStorage.setItem('habits', JSON.stringify(habits));
       
-      // Update today's progress in history whenever habits change
       const todayString = new Date().toDateString();
       setDailyProgressHistory(prevHistory => {
         const historyCopy = [...prevHistory];
@@ -131,10 +131,12 @@ export default function DashboardPage() {
           historyCopy.push(newRecord);
         }
 
-        // Save the updated history to localStorage
-        localStorage.setItem('dailyProgressHistory', JSON.stringify(historyCopy.slice(-90)));
+        const sortedHistory = historyCopy.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+        const finalHistory = sortedHistory.slice(-90);
+
+        localStorage.setItem('dailyProgressHistory', JSON.stringify(finalHistory));
         
-        return historyCopy.slice(-90);
+        return finalHistory;
       });
     }
   }, [habits, isClient, completionPercentage, completedHabitsCount]);
@@ -296,3 +298,4 @@ export default function DashboardPage() {
   );
 
     
+

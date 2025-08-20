@@ -17,6 +17,7 @@ import type { Habit } from '@/lib/types';
 import { generateHabitTip as generateHabitTipFlow } from '@/ai/flows/generate-habit-tip';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetTrigger } from '@/components/ui/sheet';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 
 export const dynamic = 'force-dynamic';
@@ -26,6 +27,7 @@ export default function DashboardPage() {
   const [habits, setHabits] = useState<Habit[]>([]);
   const [isClient, setIsClient] = useState(false);
   const [selectedHabit, setSelectedHabit] = useState<Habit | null>(null);
+  const [view, setView] = useState<'daily' | 'weekly'>('daily');
 
   useEffect(() => {
     setIsClient(true);
@@ -84,6 +86,8 @@ export default function DashboardPage() {
     ));
   };
 
+  const filteredHabits = habits.filter(habit => habit.frequency === view);
+
 
   return (
     <AddHabitSheet onAddHabit={addHabit}>
@@ -110,8 +114,17 @@ export default function DashboardPage() {
             </SheetTrigger>
           </div>
 
+          <div>
+            <Tabs value={view} onValueChange={(value) => setView(value as 'daily' | 'weekly')}>
+              <TabsList>
+                <TabsTrigger value="daily">Daily</TabsTrigger>
+                <TabsTrigger value="weekly">Weekly</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
-            {isClient ? habits.map((habit) => (
+            {isClient ? filteredHabits.map((habit) => (
               <HabitCard 
                 key={habit.id} 
                 habit={habit} 
@@ -119,6 +132,11 @@ export default function DashboardPage() {
                 onEdit={() => setSelectedHabit(habit)}
               />
             )) : <p>Loading habits...</p>}
+            {isClient && filteredHabits.length === 0 && (
+                <p className="text-muted-foreground col-span-full">
+                    You don&apos;t have any {view} habits yet. Add one to get started!
+                </p>
+            )}
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8">

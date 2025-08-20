@@ -238,14 +238,12 @@ export default function DashboardPage() {
             </div>
             <div className="flex items-center gap-2">
               <Button size="lg" className={cn(
-                  "hidden md:flex relative p-[2px] overflow-hidden rounded-md",
-                  "bg-transparent text-foreground",
-                  "before:absolute before:inset-[-200%] before:w-[400%] before:h-[400%] before:content-['']",
-                  "before:animate-[spin_4s_linear_infinite] before:bg-ai-gradient",
-                  "after:absolute after:inset-[2px] after:rounded-[calc(theme(borderRadius.md)-2px)] after:content-[''] after:bg-background"
+                  "hidden md:inline-flex relative p-0.5 overflow-hidden rounded-md group",
+                  "bg-transparent text-foreground"
                 )} onClick={() => setIsAiSheetOpen(true)}>
-                  <div className="z-10 flex items-center gap-2">
-                    <Sparkles className="h-5 w-5" />
+                  <span className="absolute inset-[-1000%] animate-[spin_4s_linear_infinite] bg-ai-gradient group-hover:animate-[spin_2s_linear_infinite]" />
+                  <div className="inline-flex h-full w-full items-center justify-center rounded-[calc(theme(borderRadius.md)-2px)] bg-background px-8 py-2.5 text-sm font-medium backdrop-blur-3xl">
+                    <Sparkles className="mr-2 h-5 w-5" />
                     AI Assistant
                   </div>
               </Button>
@@ -290,3 +288,5 @@ export default function DashboardPage() {
       </>
   );
 }
+
+    

@@ -7,6 +7,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { habits, weeklyProgressData } from '@/lib/placeholder-data';
 import { Lightbulb } from 'lucide-react';
 
+export const dynamic = 'force-dynamic';
+
 export default async function DashboardPage() {
   const { tip } = await generateHabitTip();
 

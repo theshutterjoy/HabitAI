@@ -76,7 +76,10 @@ export default function DashboardPage() {
       }
       
       setHabits(habitsToLoad);
-      setDailyProgressHistory(historyToLoad);
+      // Initialize with history from storage, today's record will be added/updated in the next effect
+      if (storedHistory) {
+        setDailyProgressHistory(JSON.parse(storedHistory));
+      }
 
     } catch (error) {
         console.error("Failed to parse data from localStorage", error);
@@ -84,11 +87,40 @@ export default function DashboardPage() {
     }
   }, []);
 
+  const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  const todayDay = isClient ? dayMap[new Date().getDay()] : 'sun';
+
+  const todaysHabits = habits.filter(h => h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay)));
+  const weeklyHabits = habits.filter(h => h.frequency === 'weekly');
+  
+  const completedHabitsCount = todaysHabits.filter(h => h.currentValue >= (h.goal ?? 1)).length;
+  const totalTodaysHabits = todaysHabits.length;
+  const completionPercentage = totalTodaysHabits > 0 ? (completedHabitsCount / totalTodaysHabits) * 100 : 0;
+
   useEffect(() => {
     if (isClient) {
       localStorage.setItem('habits', JSON.stringify(habits));
+      
+      // Update today's progress in history whenever habits change
+      const todayString = new Date().toDateString();
+      setDailyProgressHistory(prevHistory => {
+        const historyCopy = [...prevHistory];
+        const todayIndex = historyCopy.findIndex(r => r.date === todayString);
+        const newRecord = { date: todayString, completionPercentage };
+        
+        if (todayIndex > -1) {
+          historyCopy[todayIndex] = newRecord;
+        } else {
+          historyCopy.push(newRecord);
+        }
+
+        // Save the updated history to localStorage
+        localStorage.setItem('dailyProgressHistory', JSON.stringify(historyCopy.slice(-90)));
+        
+        return historyCopy.slice(-90);
+      });
     }
-  }, [habits, isClient]);
+  }, [habits, isClient, completionPercentage]);
 
 
   useEffect(() => {
@@ -127,16 +159,6 @@ export default function DashboardPage() {
     }));
   };
   
-  const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-  const todayDay = isClient ? dayMap[new Date().getDay()] : 'sun';
-
-  const todaysHabits = habits.filter(h => h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay)));
-  const weeklyHabits = habits.filter(h => h.frequency === 'weekly');
-  
-  const completedHabitsCount = todaysHabits.filter(h => h.currentValue >= (h.goal ?? 1)).length;
-  const totalTodaysHabits = todaysHabits.length;
-  const completionPercentage = totalTodaysHabits > 0 ? (completedHabitsCount / totalTodaysHabits) * 100 : 0;
-
   const renderHabitList = (habitList: Habit[], isTodayView: boolean) => {
     if (!isClient) return <p>Loading habits...</p>;
     

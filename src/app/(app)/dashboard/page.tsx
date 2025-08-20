@@ -279,11 +279,23 @@ export default function DashboardPage() {
             <AIInsights />
           </div>
           
-          {/* Floating Action Button for Mobile */}
-          <Button className="md:hidden fixed bottom-6 right-6 h-16 w-16 rounded-full shadow-lg z-50" onClick={() => setIsAddSheetOpen(true)}>
-              <Plus className="h-8 w-8" />
-              <span className="sr-only">Add New Habit</span>
-          </Button>
+          {/* Floating Action Buttons for Mobile */}
+          <div className="md:hidden fixed bottom-6 right-6 z-50 flex flex-col items-center gap-4">
+              <Button 
+                className="h-14 w-14 rounded-full shadow-lg relative p-0.5 overflow-hidden group bg-transparent text-foreground" 
+                onClick={() => setIsAiSheetOpen(true)}
+              >
+                  <span className="absolute inset-[-1000%] animate-[spin_4s_linear_infinite] bg-ai-gradient group-hover:animate-[spin_2s_linear_infinite]" />
+                  <div className="inline-flex h-full w-full items-center justify-center rounded-full bg-background backdrop-blur-3xl">
+                    <Sparkles className="h-7 w-7" />
+                  </div>
+                  <span className="sr-only">AI Assistant</span>
+              </Button>
+              <Button className="h-16 w-16 rounded-full shadow-lg" onClick={() => setIsAddSheetOpen(true)}>
+                  <Plus className="h-8 w-8" />
+                  <span className="sr-only">Add New Habit</span>
+              </Button>
+          </div>
         </div>
       </>
   );

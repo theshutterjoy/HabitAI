@@ -58,6 +58,17 @@ export default function SettingsPage() {
       reader.readAsDataURL(file);
     }
   };
+  
+  const handleDeletePhoto = () => {
+    setProfilePhoto(null);
+     const userProfile = { firstName, lastName, email, photo: null };
+    localStorage.setItem('userProfile', JSON.stringify(userProfile));
+    window.dispatchEvent(new Event('storage'));
+     toast({
+      title: 'Photo Removed',
+      description: 'Your profile photo has been deleted.',
+    });
+  }
 
   const handleLogout = () => {
     // In a real app, this would clear auth tokens and redirect.
@@ -105,12 +116,27 @@ export default function SettingsPage() {
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="flex items-center gap-4">
-              <Avatar className="h-20 w-20">
+            <div className="relative group">
+               <Avatar className="h-20 w-20">
                 <AvatarImage src={profilePhoto ?? undefined} alt="Profile Photo" />
                 <AvatarFallback>
                     <User className="h-10 w-10" />
                 </AvatarFallback>
               </Avatar>
+              {profilePhoto && (
+                 <div className="absolute inset-0 bg-black/50 flex items-center justify-center rounded-full opacity-0 group-hover:opacity-100 transition-opacity">
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className="text-white hover:text-white hover:bg-white/20"
+                        onClick={handleDeletePhoto}
+                        aria-label="Delete profile photo"
+                    >
+                        <Trash2 className="h-5 w-5" />
+                    </Button>
+                 </div>
+              )}
+            </div>
              <div className="flex flex-col gap-2">
                 <Button onClick={() => fileInputRef.current?.click()}>Change Photo</Button>
                 <p className="text-xs text-muted-foreground">JPG, GIF or PNG. 1MB max.</p>
@@ -174,7 +200,7 @@ export default function SettingsPage() {
             </div>
           </CardContent>
           <CardFooter className="border-t border-red-500/30 bg-red-500/5 dark:bg-red-500/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-b-lg">
-                <div>
+                <div className="space-y-1">
                     <h3 className="font-semibold text-destructive">Delete Account</h3>
                     <p className="text-sm text-destructive/80">Permanently remove your account and all data.</p>
                 </div>

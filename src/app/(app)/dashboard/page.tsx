@@ -18,6 +18,7 @@ import { subDays, format } from 'date-fns';
 import { HabitHistoryDialog } from '@/components/dashboard/habit-history-dialog';
 import { HabitTip } from '@/components/dashboard/habit-tip';
 import { AICompanionDialog } from '@/components/dashboard/ai-companion-dialog';
+import { DailyProgress } from '@/components/dashboard/daily-progress';
 
 
 export const dynamic = 'force-dynamic';
@@ -301,3 +302,5 @@ export default function DashboardPage() {
       </>
   );
 }
+
+    

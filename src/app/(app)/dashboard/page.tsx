@@ -108,7 +108,7 @@ export default function DashboardPage() {
 
   // Save progress whenever habits change
   useEffect(() => {
-    if (loading) return; 
+    if (loading || !user) return;
 
     const saveProgress = async () => {
       
@@ -225,7 +225,7 @@ export default function DashboardPage() {
   const renderHabitList = (habitList: Habit[], isTodayView: boolean, emptyStateTitle: string) => {
     if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-8 w-8 animate-spin" /></div>;
     
-    if (habits.length === 0 && habitList.length === 0) {
+    if (habits.length === 0) {
       return (
         <div className="text-center py-12">
             <h2 className="text-2xl font-semibold">Start Building Your Habits</h2>

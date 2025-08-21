@@ -30,9 +30,10 @@ export interface WeeklyProgress {
 
 export interface DailyProgressRecord {
     date: string; // Stored as 'YYYY-MM-DD'
-    completionPercentage: number;
-    completedCount: number;
-    totalCount: number;
+    completion_percentage: number;
+    completed_count: number;
+    total_count: number;
     completed_habits: Json;
     habits?: Habit[];
+    user_id?: string;
 }

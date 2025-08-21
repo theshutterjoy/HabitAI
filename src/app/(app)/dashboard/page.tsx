@@ -238,15 +238,24 @@ export default function DashboardPage() {
     }
   };
   
-  const renderHabitList = (habitList: Habit[], isTodayView: boolean) => {
+  const renderEmptyState = (title: string) => (
+    <div className="text-center py-12">
+        <h2 className="text-2xl font-semibold">Welcome to your {title} habits!</h2>
+        <p className="text-muted-foreground mt-2">
+            You haven't added any habits for this view yet.
+        </p>
+        <Button className="mt-6" onClick={() => setIsAddSheetOpen(true)}>
+            <Plus className="mr-2 h-5 w-5" />
+            Add Your First Habit
+        </Button>
+    </div>
+  )
+  
+  const renderHabitList = (habitList: Habit[], isTodayView: boolean, emptyStateTitle: string) => {
     if (loading) return <p>Loading habits...</p>;
     
     if (habitList.length === 0) {
-      return (
-        <p className="text-muted-foreground col-span-full mt-4">
-          No habits to display for this view.
-        </p>
-      );
+      return renderEmptyState(emptyStateTitle);
     }
     
     if (isTodayView) {
@@ -350,10 +359,10 @@ export default function DashboardPage() {
               <TabsTrigger value="weekly">Weekly</TabsTrigger>
             </TabsList>
             <TabsContent value="today">
-              {renderHabitList(todaysHabits, true)}
+              {renderHabitList(todaysHabits, true, 'Today\'s')}
             </TabsContent>
             <TabsContent value="weekly">
-              {renderHabitList(weeklyHabits, false)}
+              {renderHabitList(weeklyHabits, false, 'Weekly')}
             </TabsContent>
           </Tabs>
 

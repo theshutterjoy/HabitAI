@@ -11,6 +11,11 @@ export async function middleware(request: NextRequest) {
 
   const { pathname } = request.nextUrl
 
+  // Handle OAuth callback
+  if (pathname === '/auth/callback') {
+    return NextResponse.next();
+  }
+
   // Redirect logged-in users from auth pages to dashboard
   if (user && (pathname === '/login' || pathname === '/signup')) {
     return NextResponse.redirect(new URL('/dashboard', request.url))

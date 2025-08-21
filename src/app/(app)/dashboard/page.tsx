@@ -32,6 +32,8 @@ export default function DashboardPage() {
   const [isAICompanionOpen, setIsAICompanionOpen] = useState(false);
   const [dailyProgressHistory, setDailyProgressHistory] = useState<DailyProgressRecord[]>([]);
   const [selectedHistoryRecord, setSelectedHistoryRecord] = useState<DailyProgressRecord | null>(null);
+  const [userName, setUserName] = useState('Alex');
+
 
   useEffect(() => {
     setIsClient(true);
@@ -39,6 +41,12 @@ export default function DashboardPage() {
       const storedHabits = localStorage.getItem('habits');
       const storedHistory = localStorage.getItem('dailyProgressHistory');
       const lastVisit = localStorage.getItem('lastVisit');
+      const storedUser = localStorage.getItem('userProfile');
+      if (storedUser) {
+        const user = JSON.parse(storedUser);
+        setUserName(user.firstName || 'Alex');
+      }
+      
       const today = new Date().toDateString();
       const yesterday = new Date();
       yesterday.setDate(yesterday.getDate() - 1);
@@ -250,7 +258,7 @@ export default function DashboardPage() {
         <div className="grid gap-6 md:gap-8">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div>
-              <h1 className="text-3xl font-bold tracking-tight">Welcome, Alex</h1>
+              <h1 className="text-3xl font-bold tracking-tight">Welcome, {userName}</h1>
               <HabitTip />
             </div>
             <div className="flex items-center gap-2">

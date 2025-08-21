@@ -1,3 +1,4 @@
+
 'use client';
 
 import Link from 'next/link';
@@ -58,9 +59,9 @@ export default function SignupPage() {
     } else if (data.user) {
         toast({
             title: "Sign Up Successful!",
-            description: "Welcome! You can now log in.",
+            description: "Welcome! You are now logged in.",
         });
-      router.push('/login');
+      router.push('/dashboard');
       router.refresh();
     }
   };

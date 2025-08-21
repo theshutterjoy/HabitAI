@@ -12,7 +12,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar';
-import { BrainCircuit, LayoutDashboard, Settings, Sparkles } from 'lucide-react';
+import { BrainCircuit, LayoutDashboard, Settings } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export default function AppSidebar() {
@@ -21,7 +21,6 @@ export default function AppSidebar() {
 
   const menuItems = [
     { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { href: '/assistant', label: 'AI Assistant', icon: Sparkles },
     { href: '/settings', label: 'Settings', icon: Settings },
   ];
 

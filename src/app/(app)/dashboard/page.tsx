@@ -10,22 +10,14 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   habits as initialHabits,
 } from '@/lib/placeholder-data';
-import { Plus } from 'lucide-react';
+import { Plus, Sparkles } from 'lucide-react';
 import type { Habit, DayOfWeek, DailyProgressRecord, WeeklyProgress } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { DailyProgress } from '@/components/dashboard/daily-progress';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { cn } from '@/lib/utils';
 import { subDays, format } from 'date-fns';
 import { HabitHistoryDialog } from '@/components/dashboard/habit-history-dialog';
 import { HabitTip } from '@/components/dashboard/habit-tip';
+import { AICompanionDialog } from '@/components/dashboard/ai-companion-dialog';
 
 
 export const dynamic = 'force-dynamic';
@@ -35,6 +27,7 @@ export default function DashboardPage() {
   const [isClient, setIsClient] = useState(false);
   const [selectedHabit, setSelectedHabit] = useState<Habit | null>(null);
   const [isAddSheetOpen, setIsAddSheetOpen] = useState(false);
+  const [isAICompanionOpen, setIsAICompanionOpen] = useState(false);
   const [dailyProgressHistory, setDailyProgressHistory] = useState<DailyProgressRecord[]>([]);
   const [selectedHistoryRecord, setSelectedHistoryRecord] = useState<DailyProgressRecord | null>(null);
 
@@ -250,6 +243,7 @@ export default function DashboardPage() {
         record={selectedHistoryRecord}
         onOpenChange={(isOpen) => !isOpen && setSelectedHistoryRecord(null)}
        />
+        <AICompanionDialog open={isAICompanionOpen} onOpenChange={setIsAICompanionOpen} />
         <div className="grid gap-6 md:gap-8">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div>
@@ -257,6 +251,10 @@ export default function DashboardPage() {
               <HabitTip />
             </div>
             <div className="flex items-center gap-2">
+               <Button size="lg" variant="outline" className="hidden md:flex" onClick={() => setIsAICompanionOpen(true)}>
+                  <Sparkles className="mr-2 h-5 w-5" />
+                  AI Companion
+              </Button>
               <Button size="lg" className="hidden md:flex" onClick={() => setIsAddSheetOpen(true)}>
                   <Plus className="mr-2 h-5 w-5" />
                   Add New Habit
@@ -290,6 +288,10 @@ export default function DashboardPage() {
           
           {/* Floating Action Buttons for Mobile */}
           <div className="md:hidden fixed bottom-6 right-6 z-50 flex flex-col items-center gap-4">
+               <Button className="h-16 w-16 rounded-full shadow-lg" variant="secondary" onClick={() => setIsAICompanionOpen(true)}>
+                  <Sparkles className="h-8 w-8" />
+                  <span className="sr-only">AI Companion</span>
+              </Button>
               <Button className="h-16 w-16 rounded-full shadow-lg" onClick={() => setIsAddSheetOpen(true)}>
                   <Plus className="h-8 w-8" />
                   <span className="sr-only">Add New Habit</span>
@@ -298,3 +300,4 @@ export default function DashboardPage() {
         </div>
       </>
   );
+}

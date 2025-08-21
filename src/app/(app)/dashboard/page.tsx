@@ -191,7 +191,7 @@ export default function DashboardPage() {
       }
     };
     saveProgress();
-  }, [habits, user, isGuest, loading, supabase, dailyProgressHistory]);
+  }, [habits, user, isGuest, loading, supabase]);
 
   const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
   const todayDay = dayMap[new Date().getDay()];

@@ -24,10 +24,12 @@ interface DashboardClientProps {
   userName: string;
   initialHabits: Habit[];
   initialDailyProgressHistory: DailyProgressRecord[];
+  today: string;
 }
 
-export function DashboardClient({ user, userName, initialHabits, initialDailyProgressHistory }: DashboardClientProps) {
+export function DashboardClient({ user, userName, initialHabits, initialDailyProgressHistory, today }: DashboardClientProps) {
   const supabase = createClient();
+  const [isClient, setIsClient] = useState(false);
   const [habits, setHabits] = useState<Habit[]>(initialHabits);
   const [dailyProgressHistory, setDailyProgressHistory] = useState<DailyProgressRecord[]>(initialDailyProgressHistory);
   
@@ -36,8 +38,15 @@ export function DashboardClient({ user, userName, initialHabits, initialDailyPro
   const [isAICompanionOpen, setIsAICompanionOpen] = useState(false);
   const [selectedHistoryRecord, setSelectedHistoryRecord] = useState<DailyProgressRecord | null>(null);
 
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+
   // Save progress whenever habits change
   useEffect(() => {
+    // Only run this effect on the client
+    if (!isClient) return;
+
     const saveProgress = async () => {
       
       const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
@@ -86,10 +95,10 @@ export function DashboardClient({ user, userName, initialHabits, initialDailyPro
     };
     saveProgress();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [habits, user, supabase]);
+  }, [habits, user, supabase, isClient]);
 
   const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-  const todayDay = dayMap[new Date().getDay()];
+  const todayDay = dayMap[parseISO(today).getDay()];
 
   const todaysHabits = habits.filter(h => h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay)));
   const weeklyHabits = habits.filter(h => h.frequency === 'weekly');
@@ -228,6 +237,14 @@ export function DashboardClient({ user, userName, initialHabits, initialDailyPro
             value: record?.completedCount ?? 0,
         };
     }).reverse();
+
+  if (!isClient) {
+    return (
+      <div className="flex justify-center items-center h-full">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
 
   return (
     <>

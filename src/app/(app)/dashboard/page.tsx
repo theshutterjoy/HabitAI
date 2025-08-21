@@ -61,6 +61,7 @@ export default async function DashboardPage() {
       userName={userName}
       initialHabits={initialHabits}
       initialDailyProgressHistory={initialDailyProgressHistory}
+      today={today.toISOString()}
     />
   );
 }

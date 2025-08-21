@@ -11,6 +11,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
+import { useRouter } from 'next/navigation';
 
 const GoogleIcon = () => (
   <svg className="mr-2 h-5 w-5" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -30,6 +31,7 @@ export default function SignupPage() {
   const [loading, setLoading] = useState(false);
   const supabase = createClient();
   const { toast } = useToast();
+  const router = useRouter();
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -59,7 +61,7 @@ export default function SignupPage() {
             title: "Sign Up Successful!",
             description: "Welcome! You are now logged in.",
         });
-      window.location.assign('/dashboard');
+      router.push('/dashboard');
     }
   };
 

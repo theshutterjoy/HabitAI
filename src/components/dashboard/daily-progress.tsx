@@ -4,7 +4,7 @@
 import { Card } from '@/components/ui/card';
 import type { DailyProgressRecord } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { format, formatISO, parseISO, parse } from 'date-fns';
+import { format, formatISO, parseISO } from 'date-fns';
 
 interface DailyProgressProps {
   percentage: number;
@@ -13,7 +13,7 @@ interface DailyProgressProps {
   isGuest: boolean;
 }
 
-const StreakGrid = ({ history, onDayClick, isGuest }: { history: DailyProgressRecord[], onDayClick: (date: string) => void, isGuest: boolean }) => {
+const StreakGrid = ({ history, onDayClick }: { history: DailyProgressRecord[], onDayClick: (date: string) => void, isGuest: boolean }) => {
   const today = new Date();
   const days = Array.from({ length: 84 }, (_, i) => {
     const date = new Date(today);
@@ -22,16 +22,15 @@ const StreakGrid = ({ history, onDayClick, isGuest }: { history: DailyProgressRe
   }).reverse();
   
   const historyMap = new Map(history.map(record => [
-      isGuest ? record.date : formatISO(parseISO(record.date), { representation: 'date' }), 
+      formatISO(parseISO(record.date), { representation: 'date' }), 
       record.completion_percentage
   ]));
 
   return (
     <div className="grid grid-cols-12 grid-rows-7 gap-1.5 overflow-x-auto md:overflow-visible">
       {days.map((day) => {
-        const dateString = isGuest ? format(day, 'EEE MMM dd yyyy') : formatISO(day, { representation: 'date' });
-        const historyMapKey = isGuest ? dateString : formatISO(day, { representation: 'date' });
-        const completion = historyMap.get(historyMapKey);
+        const dateString = formatISO(day, { representation: 'date' });
+        const completion = historyMap.get(dateString);
         
         let dotClass = 'bg-muted/50'; // Empty
         if (completion !== undefined) {

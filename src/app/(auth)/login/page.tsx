@@ -61,11 +61,6 @@ export default function LoginPage() {
     });
   };
 
-  const handleGuestLogin = () => {
-    // Just navigate to dashboard, which will operate in guest mode
-    router.push('/dashboard');
-  };
-
   return (
     <Card>
       <CardHeader className="text-center">
@@ -120,11 +115,6 @@ export default function LoginPage() {
           <Link href="/signup" className="underline">
             Sign up
           </Link>
-        </div>
-        <div className="mt-2 text-center">
-             <Button variant="link" className="text-sm text-muted-foreground" onClick={handleGuestLogin} disabled={loading}>
-                Skip for now
-            </Button>
         </div>
       </CardContent>
     </Card>

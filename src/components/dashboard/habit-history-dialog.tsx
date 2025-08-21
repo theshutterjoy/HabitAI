@@ -8,10 +8,10 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import type { DailyProgressRecord, Habit, DayOfWeek } from "@/lib/types";
+import type { DailyProgressRecord } from "@/lib/types";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { CheckCircle2, XCircle } from "lucide-react";
-import { parseISO, parse } from "date-fns";
+import { parseISO } from "date-fns";
 
 interface HabitHistoryDialogProps {
   record: DailyProgressRecord | null;
@@ -39,9 +39,7 @@ export function HabitHistoryDialog({ record, onOpenChange, isGuest }: HabitHisto
 
   const getHabitsForDay = () => {
     if (!record) return [];
-    if (isGuest) {
-      return record.habits ?? [];
-    }
+    
     // For Supabase, completed_habits is a JSON object/array
     const habits = record.completed_habits;
     if (Array.isArray(habits)) {
@@ -59,7 +57,7 @@ export function HabitHistoryDialog({ record, onOpenChange, isGuest }: HabitHisto
   
   const getDisplayDate = () => {
     if (!record) return '';
-    const date = isGuest ? parse(record.date, 'EEE MMM dd yyyy', new Date()) : parseISO(record.date);
+    const date = parseISO(record.date);
     return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
   }
 

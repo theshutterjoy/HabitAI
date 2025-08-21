@@ -110,9 +110,13 @@ export default function DashboardPage() {
             localStorage.setItem('lastVisit', today);
         }
         setHabits(parsedHabits);
+    } else {
+        setHabits([]);
     }
     if (savedHistory) {
       setDailyProgressHistory(JSON.parse(savedHistory));
+    } else {
+        setDailyProgressHistory([]);
     }
     setUserName('Guest');
   }, []);
@@ -143,7 +147,10 @@ export default function DashboardPage() {
       const todayDay = dayMap[new Date().getDay()];
       const todaysHabits = habits.filter(h => h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay)));
       
-      if (todaysHabits.length === 0) return;
+      if (todaysHabits.length === 0 && !isGuest) {
+        // No need to save if no habits for today, but for guests we might want to save habit list changes
+         return;
+      }
 
       const completedCount = todaysHabits.filter(h => h.currentValue >= (h.goal ?? 1)).length;
       const totalCount = todaysHabits.length;
@@ -153,17 +160,28 @@ export default function DashboardPage() {
 
       if (isGuest) {
         localStorage.setItem('habits', JSON.stringify(habits));
-        const updatedHistory = dailyProgressHistory.filter(r => r.date !== format(new Date(), 'EEE MMM dd yyyy'));
-        updatedHistory.push({
+        
+        const currentHistory = JSON.parse(localStorage.getItem('dailyProgressHistory') || '[]') as DailyProgressRecord[];
+
+        const todayRecordIndex = currentHistory.findIndex(r => r.date === format(new Date(), 'EEE MMM dd yyyy'));
+        
+        const newRecord = {
             date: format(new Date(), 'EEE MMM dd yyyy'),
             completed_count: completedCount,
             total_count: totalCount,
             completion_percentage: completionPercentage,
             habits: todaysHabits,
             completed_habits: {}
-        });
-        setDailyProgressHistory(updatedHistory);
-        localStorage.setItem('dailyProgressHistory', JSON.stringify(updatedHistory));
+        };
+
+        if (todayRecordIndex > -1) {
+            currentHistory[todayRecordIndex] = newRecord;
+        } else {
+            currentHistory.push(newRecord);
+        }
+        
+        setDailyProgressHistory(currentHistory);
+        localStorage.setItem('dailyProgressHistory', JSON.stringify(currentHistory));
         return;
       }
       
@@ -191,6 +209,7 @@ export default function DashboardPage() {
       }
     };
     saveProgress();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [habits, user, isGuest, loading, supabase]);
 
   const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
@@ -285,6 +304,22 @@ export default function DashboardPage() {
   
   const renderHabitList = (habitList: Habit[], isTodayView: boolean, emptyStateTitle: string) => {
     if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-8 w-8 animate-spin" /></div>;
+    
+    if (habits.length === 0 && habitList.length === 0) {
+      return (
+        <div className="text-center py-12">
+            <h2 className="text-2xl font-semibold">Start Building Your Habits</h2>
+            <p className="text-muted-foreground mt-2">
+                Click the button below to add your first habit and start your journey.
+            </p>
+            <Button className="mt-6" onClick={() => setIsAddSheetOpen(true)}>
+                <Plus className="mr-2 h-5 w-5" />
+                Add Your First Habit
+            </Button>
+        </div>
+      );
+    }
+    
     if (habitList.length === 0) return renderEmptyState(emptyStateTitle);
     
     if (isTodayView) {
@@ -441,3 +476,5 @@ export default function DashboardPage() {
       </>
   );
 }
+
+    

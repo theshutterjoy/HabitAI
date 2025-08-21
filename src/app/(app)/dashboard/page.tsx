@@ -253,7 +253,11 @@ export default function DashboardPage() {
               <HabitTip />
             </div>
             <div className="flex items-center gap-2">
-                 <Button size="lg" variant="outline" className="hidden md:flex relative bg-background bg-clip-padding before:absolute before:inset-0 before:-z-10 before:rounded-lg before:bg-ai-gradient before:p-px" onClick={() => setIsAICompanionOpen(true)}>
+                 <Button
+                    size="lg"
+                    className="hidden md:flex relative text-foreground border-transparent bg-background bg-clip-padding before:absolute before:inset-0 before:-z-10 before:rounded-md before:bg-ai-gradient before:p-px hover:bg-accent/10"
+                    onClick={() => setIsAICompanionOpen(true)}
+                 >
                     <Sparkles className="mr-2 h-5 w-5" />
                     AI Companion
                 </Button>
@@ -305,3 +309,5 @@ export default function DashboardPage() {
       </>
   );
 }
+
+    

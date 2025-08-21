@@ -183,6 +183,9 @@ const Sidebar = React.forwardRef<
         setIsMounted(true);
     }, []);
 
+    if (!isMounted) {
+      return null;
+    }
 
     if (collapsible === "none") {
       return (
@@ -199,7 +202,7 @@ const Sidebar = React.forwardRef<
       )
     }
 
-    if (isMounted && isMobile) {
+    if (isMobile) {
       return (
         <Sheet open={openMobile} onOpenChange={setOpenMobile} {...props}>
           <SheetContent
@@ -225,7 +228,6 @@ const Sidebar = React.forwardRef<
         ref={ref}
         className={cn(
             "group peer text-sidebar-foreground md:block",
-            !isMounted ? 'hidden' : '', // initially hidden, shown on client
              isMobile ? 'hidden' : ''
           )}
         data-state={state}

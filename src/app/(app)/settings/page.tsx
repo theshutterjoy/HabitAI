@@ -173,12 +173,12 @@ export default function SettingsPage() {
                 </Button>
             </div>
           </CardContent>
-          <CardFooter className="border-t border-red-500/30 bg-red-500/5 dark:bg-red-500/10 flex-col sm:flex-row items-start sm:items-center justify-between p-4 rounded-b-lg">
+          <CardFooter className="border-t border-red-500/30 bg-red-500/5 dark:bg-red-500/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-b-lg">
                 <div>
                     <h3 className="font-semibold text-destructive">Delete Account</h3>
                     <p className="text-sm text-destructive/80">Permanently remove your account and all data.</p>
                 </div>
-              <Button variant="destructive" className="mt-2 sm:mt-0" onClick={() => setIsDeleteDialogOpen(true)}>
+              <Button variant="destructive" className="mt-2 sm:mt-0 flex-shrink-0" onClick={() => setIsDeleteDialogOpen(true)}>
                   <Trash2 className="mr-2 h-4 w-4" />
                   Delete Account
               </Button>

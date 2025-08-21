@@ -11,6 +11,11 @@ export async function middleware(request: NextRequest) {
 
   const { pathname } = request.nextUrl
 
+  // Allow access to dashboard for guest users (no user object)
+  if (pathname.startsWith('/dashboard')) {
+    return NextResponse.next()
+  }
+  
   // Handle OAuth callback
   if (pathname === '/auth/callback') {
     return NextResponse.next();
@@ -21,8 +26,8 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL('/dashboard', request.url))
   }
 
-  // Redirect non-logged-in users from app pages to login
-  if (!user && (pathname.startsWith('/dashboard') || pathname.startsWith('/settings'))) {
+  // Redirect non-logged-in users from protected pages (settings) to login
+  if (!user && pathname.startsWith('/settings')) {
     return NextResponse.redirect(new URL('/login', request.url))
   }
 

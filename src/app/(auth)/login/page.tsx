@@ -61,20 +61,9 @@ export default function LoginPage() {
     });
   };
 
-  const handleGuestLogin = async () => {
-    setLoading(true);
-    const { error } = await supabase.auth.signInAnonymously();
-    setLoading(false);
-    if (error) {
-      toast({
-        title: "Guest Login Failed",
-        description: error.message,
-        variant: "destructive",
-      });
-    } else {
-      router.push('/dashboard');
-      router.refresh();
-    }
+  const handleGuestLogin = () => {
+    // Just navigate to dashboard, which will operate in guest mode
+    router.push('/dashboard');
   };
 
   return (

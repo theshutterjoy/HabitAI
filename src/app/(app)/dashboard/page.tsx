@@ -36,32 +36,29 @@ export default function DashboardPage() {
   const [userName, setUserName] = useState('there');
 
   const fetchSupabaseData = useCallback(async (user: User) => {
-    const { data: profile, error: profileError } = await supabase
-      .from('profiles')
-      .select('first_name')
-      .eq('id', user.id)
-      .single();
-    
-    if (profileError && profileError.code !== 'PGRST116') throw profileError;
-    setUserName(profile?.first_name || 'there');
-    
-    const { data: habitsData, error: habitsError } = await supabase
-      .from('habits')
-      .select('*')
-      .eq('user_id', user.id);
-    
-    if (habitsError) throw habitsError;
-    
     const today = startOfDay(new Date());
-    const { data: todayProgress, error: progressError } = await supabase
-      .from('daily_progress')
-      .select('completed_habits')
-      .eq('user_id', user.id)
-      .eq('date', formatISO(today, { representation: 'date' }))
-      .single();
+    const ninetyDaysAgo = formatISO(subDays(today, 90), { representation: 'date' });
+    const todayISO = formatISO(today, { representation: 'date' });
 
+    const [
+        { data: profile, error: profileError },
+        { data: habitsData, error: habitsError },
+        { data: todayProgress, error: progressError },
+        { data: historyData, error: historyError }
+    ] = await Promise.all([
+        supabase.from('profiles').select('first_name').eq('id', user.id).single(),
+        supabase.from('habits').select('*').eq('user_id', user.id),
+        supabase.from('daily_progress').select('completed_habits').eq('user_id', user.id).eq('date', todayISO).single(),
+        supabase.from('daily_progress').select('*').eq('user_id', user.id).gte('date', ninetyDaysAgo)
+    ]);
+
+    if (profileError && profileError.code !== 'PGRST116') throw profileError;
+    if (habitsError) throw habitsError;
     if (progressError && progressError.code !== 'PGRST116') throw progressError;
+    if (historyError) throw historyError;
     
+    setUserName(profile?.first_name || 'there');
+
     const completedHabitsMap = new Map(Object.entries(todayProgress?.completed_habits || {}));
     
     const loadedHabits = habitsData.map(h => ({
@@ -72,14 +69,6 @@ export default function DashboardPage() {
     }));
     setHabits(loadedHabits);
 
-    const ninetyDaysAgo = formatISO(subDays(new Date(), 90), { representation: 'date' });
-    const { data: historyData, error: historyError } = await supabase
-      .from('daily_progress')
-      .select('*')
-      .eq('user_id', user.id)
-      .gte('date', ninetyDaysAgo);
-
-    if (historyError) throw historyError;
     const formattedHistory = historyData.map(d => ({...d, date: formatISO(parseISO(d.date), { representation: 'date' })}));
     setDailyProgressHistory(formattedHistory);
   }, [supabase]);

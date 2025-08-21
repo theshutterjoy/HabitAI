@@ -19,6 +19,7 @@ import { HabitHistoryDialog } from '@/components/dashboard/habit-history-dialog'
 import { HabitTip } from '@/components/dashboard/habit-tip';
 import { AICompanionDialog } from '@/components/dashboard/ai-companion-dialog';
 import { DailyProgress } from '@/components/dashboard/daily-progress';
+import { cn } from '@/lib/utils';
 
 
 export const dynamic = 'force-dynamic';
@@ -252,10 +253,12 @@ export default function DashboardPage() {
               <HabitTip />
             </div>
             <div className="flex items-center gap-2">
-               <Button size="lg" variant="outline" className="hidden md:flex" onClick={() => setIsAICompanionOpen(true)}>
-                  <Sparkles className="mr-2 h-5 w-5" />
-                  AI Companion
-              </Button>
+               <div className="hidden md:flex p-0.5 rounded-lg bg-ai-gradient">
+                 <Button size="lg" variant="outline" className="w-full h-full bg-background" onClick={() => setIsAICompanionOpen(true)}>
+                    <Sparkles className="mr-2 h-5 w-5" />
+                    AI Companion
+                </Button>
+               </div>
               <Button size="lg" className="hidden md:flex" onClick={() => setIsAddSheetOpen(true)}>
                   <Plus className="mr-2 h-5 w-5" />
                   Add New Habit
@@ -289,10 +292,12 @@ export default function DashboardPage() {
           
           {/* Floating Action Buttons for Mobile */}
           <div className="md:hidden fixed bottom-6 right-6 z-50 flex flex-col items-center gap-4">
-               <Button className="h-16 w-16 rounded-full shadow-lg" variant="secondary" onClick={() => setIsAICompanionOpen(true)}>
-                  <Sparkles className="h-8 w-8" />
-                  <span className="sr-only">AI Companion</span>
-              </Button>
+               <div className="p-0.5 rounded-full bg-ai-gradient shadow-lg">
+                <Button className="h-16 w-16 rounded-full" variant="secondary" onClick={() => setIsAICompanionOpen(true)}>
+                    <Sparkles className="h-8 w-8" />
+                    <span className="sr-only">AI Companion</span>
+                </Button>
+               </div>
               <Button className="h-16 w-16 rounded-full shadow-lg" onClick={() => setIsAddSheetOpen(true)}>
                   <Plus className="h-8 w-8" />
                   <span className="sr-only">Add New Habit</span>
@@ -302,5 +307,3 @@ export default function DashboardPage() {
       </>
   );
 }
-
-    

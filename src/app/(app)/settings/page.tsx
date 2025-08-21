@@ -7,7 +7,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
-import { Smartphone } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 export default function SettingsPage() {
@@ -82,35 +81,6 @@ export default function SettingsPage() {
             />
           </div>
           <Button onClick={handleSaveChanges}>Save Changes</Button>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Wearable Integration</CardTitle>
-          <CardDescription>Connect your devices for automated data collection.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center justify-between p-4 border rounded-lg">
-            <div className="flex items-center gap-4">
-              <Smartphone className="w-8 h-8 text-primary" />
-              <div>
-                <p className="font-semibold">Apple Health</p>
-                <p className="text-sm text-muted-foreground">Not connected</p>
-              </div>
-            </div>
-            <Button variant="outline">Connect</Button>
-          </div>
-          <div className="flex items-center justify-between p-4 border rounded-lg">
-            <div className="flex items-center gap-4">
-              <Smartphone className="w-8 h-8 text-primary" />
-              <div>
-                <p className="font-semibold">Google Fit</p>
-                <p className="text-sm text-muted-foreground">Not connected</p>
-              </div>
-            </div>
-            <Button variant="outline">Connect</Button>
-          </div>
         </CardContent>
       </Card>
     </div>

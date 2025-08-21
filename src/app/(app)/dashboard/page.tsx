@@ -25,6 +25,7 @@ import {
 import { cn } from '@/lib/utils';
 import { subDays, format } from 'date-fns';
 import { HabitHistoryDialog } from '@/components/dashboard/habit-history-dialog';
+import { HabitTip } from '@/components/dashboard/habit-tip';
 
 
 export const dynamic = 'force-dynamic';
@@ -253,6 +254,7 @@ export default function DashboardPage() {
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div>
               <h1 className="text-3xl font-bold tracking-tight">Welcome, Alex</h1>
+              <HabitTip />
             </div>
             <div className="flex items-center gap-2">
               <Button size="lg" className="hidden md:flex" onClick={() => setIsAddSheetOpen(true)}>
@@ -296,6 +298,3 @@ export default function DashboardPage() {
         </div>
       </>
   );
-
-    
-

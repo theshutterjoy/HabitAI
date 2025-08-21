@@ -162,7 +162,7 @@ export default function SettingsPage() {
               <CardDescription>Manage your application settings and account data.</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center p-4 border rounded-lg">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center">
                 <div>
                     <h3 className="font-semibold">Log Out</h3>
                     <p className="text-sm text-muted-foreground">Ends your current session.</p>

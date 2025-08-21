@@ -61,6 +61,22 @@ export default function LoginPage() {
     });
   };
 
+  const handleGuestLogin = async () => {
+    setLoading(true);
+    const { error } = await supabase.auth.signInAnonymously();
+    setLoading(false);
+    if (error) {
+      toast({
+        title: "Guest Login Failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    } else {
+      router.push('/dashboard');
+      router.refresh();
+    }
+  };
+
   return (
     <Card>
       <CardHeader className="text-center">
@@ -109,6 +125,9 @@ export default function LoginPage() {
          <Button variant="outline" className="w-full" onClick={handleGoogleLogin}>
             <GoogleIcon />
             Continue with Google
+        </Button>
+        <Button variant="outline" className="w-full mt-2" onClick={handleGuestLogin} disabled={loading}>
+            Continue as Guest
         </Button>
         <div className="mt-4 text-center text-sm">
           Don&apos;t have an account?{' '}

@@ -33,7 +33,7 @@ export default function DashboardPage() {
   const [isAICompanionOpen, setIsAICompanionOpen] = useState(false);
   const [dailyProgressHistory, setDailyProgressHistory] = useState<DailyProgressRecord[]>([]);
   const [selectedHistoryRecord, setSelectedHistoryRecord] = useState<DailyProgressRecord | null>(null);
-  const [userName, setUserName] = useState('there');
+  const [userName, setUserName] = useState('Guest');
 
   const fetchDashboardData = useCallback(async (user: User) => {
     try {
@@ -49,14 +49,18 @@ export default function DashboardPage() {
         localStorage.removeItem('lastVisit');
       }
       
-      const { data: profile, error: profileError } = await supabase
-        .from('profiles')
-        .select('first_name')
-        .eq('id', user.id)
-        .single();
-      
-      if (profileError) throw profileError;
-      setUserName(profile?.first_name || 'there');
+      if (!user.is_anonymous) {
+          const { data: profile, error: profileError } = await supabase
+            .from('profiles')
+            .select('first_name')
+            .eq('id', user.id)
+            .single();
+          
+          if (profileError && profileError.code !== 'PGRST116') throw profileError;
+          setUserName(profile?.first_name || 'there');
+      } else {
+          setUserName('Guest');
+      }
       
       const { data: habitsData, error: habitsError } = await supabase
         .from('habits')

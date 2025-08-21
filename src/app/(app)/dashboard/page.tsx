@@ -36,6 +36,7 @@ export default function DashboardPage() {
   const [dailyProgressHistory, setDailyProgressHistory] = useState<DailyProgressRecord[]>([]);
   const [selectedHistoryRecord, setSelectedHistoryRecord] = useState<DailyProgressRecord | null>(null);
   const [userName, setUserName] = useState('Guest');
+  const [authChecked, setAuthChecked] = useState(false);
 
   const fetchSupabaseData = useCallback(async (user: User) => {
     // --- Data Migration ---
@@ -122,26 +123,34 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
-    const initialize = async () => {
-      setLoading(true);
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
+    const { data: authListener } = supabase.auth.onAuthStateChange(
+      async (event, session) => {
+        setLoading(true);
+        const user = session?.user ?? null;
         setUser(user);
-        setIsGuest(false);
-        await fetchSupabaseData(user);
-      } else {
-        setIsGuest(true);
-        loadGuestData();
+        if (user) {
+          setIsGuest(false);
+          await fetchSupabaseData(user);
+        } else {
+          setIsGuest(true);
+          loadGuestData();
+        }
+        setLoading(false);
+        setAuthChecked(true);
       }
-      setLoading(false);
+    );
+
+    return () => {
+      authListener.subscription.unsubscribe();
     };
-    initialize();
   }, [supabase, fetchSupabaseData, loadGuestData]);
+
 
   // Save progress whenever habits change
   useEffect(() => {
+    if (loading || !authChecked) return; 
+
     const saveProgress = async () => {
-      if (loading) return; // Don't save during initial load
       
       const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
       const todayDay = dayMap[new Date().getDay()];
@@ -161,11 +170,16 @@ export default function DashboardPage() {
       if (isGuest) {
         localStorage.setItem('habits', JSON.stringify(habits));
         
-        const currentHistory = JSON.parse(localStorage.getItem('dailyProgressHistory') || '[]') as DailyProgressRecord[];
+        let currentHistory = []
+        try {
+            currentHistory = JSON.parse(localStorage.getItem('dailyProgressHistory') || '[]') as DailyProgressRecord[];
+        } catch (e) {
+            currentHistory = []
+        }
 
         const todayRecordIndex = currentHistory.findIndex(r => r.date === format(new Date(), 'EEE MMM dd yyyy'));
         
-        const newRecord = {
+        const newRecord: DailyProgressRecord = {
             date: format(new Date(), 'EEE MMM dd yyyy'),
             completed_count: completedCount,
             total_count: totalCount,
@@ -210,7 +224,7 @@ export default function DashboardPage() {
     };
     saveProgress();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [habits, user, isGuest, loading, supabase]);
+  }, [habits, user, isGuest, loading, supabase, authChecked]);
 
   const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
   const todayDay = dayMap[new Date().getDay()];
@@ -372,7 +386,7 @@ export default function DashboardPage() {
         };
     }).reverse();
     
-  if (loading) {
+  if (loading || !authChecked) {
     return (
       <div className="flex items-center justify-center h-full">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
@@ -476,5 +490,3 @@ export default function DashboardPage() {
       </>
   );
 }
-
-    

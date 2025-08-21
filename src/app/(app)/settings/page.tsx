@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -9,96 +9,177 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { User, LogOut, Trash2 } from 'lucide-react';
+import { User, LogOut, Trash2, Loader2 } from 'lucide-react';
 import { DeleteAccountDialog } from '@/components/settings/delete-account-dialog';
+import { createClient } from '@/lib/supabase/client';
+import { useRouter } from 'next/navigation';
+import type { User as SupabaseUser } from '@supabase/supabase-js';
 
 export default function SettingsPage() {
+  const supabase = createClient();
+  const router = useRouter();
   const { toast } = useToast();
+  
+  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState<SupabaseUser | null>(null);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    const storedProfile = localStorage.getItem('userProfile');
-    if (storedProfile) {
-      const { firstName, lastName, email, photo } = JSON.parse(storedProfile);
-      setFirstName(firstName || '');
-      setLastName(lastName || '');
-      setEmail(email || '');
-      setProfilePhoto(photo || null);
-    } else {
-      setFirstName('Alex');
-      setLastName('Smith');
-      setEmail('alex.smith@example.com');
-    }
-  }, []);
+  const getProfile = useCallback(async (user: SupabaseUser) => {
+    try {
+      setLoading(true);
+      const { data, error } = await supabase
+        .from('profiles')
+        .select(`first_name, last_name, photo_url`)
+        .eq('id', user.id)
+        .single();
 
-  const handleSaveChanges = () => {
-    const userProfile = { firstName, lastName, email, photo: profilePhoto };
-    localStorage.setItem('userProfile', JSON.stringify(userProfile));
-    // Dispatch a storage event to notify other components (like the header) of the change
-    window.dispatchEvent(new Event('storage'));
-    toast({
-      title: 'Success!',
-      description: 'Your profile has been updated.',
+      if (error) throw error;
+
+      if (data) {
+        setFirstName(data.first_name || '');
+        setLastName(data.last_name || '');
+        setEmail(user.email || '');
+        setProfilePhoto(data.photo_url || null);
+      }
+    } catch (error) {
+      toast({ title: 'Error fetching profile', variant: 'destructive' });
+    } finally {
+      setLoading(false);
+    }
+  }, [supabase, toast]);
+
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (user) {
+        setUser(user);
+        getProfile(user);
+      } else {
+        router.push('/login');
+      }
     });
-  };
+  }, [supabase, router, getProfile]);
   
-  const handlePhotoUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setProfilePhoto(reader.result as string);
-      };
-      reader.readAsDataURL(file);
+
+  const handleSaveChanges = async () => {
+    if (!user) return;
+    try {
+      setSaving(true);
+      const { error } = await supabase.from('profiles').upsert({
+        id: user.id,
+        first_name: firstName,
+        last_name: lastName,
+        updated_at: new Date().toISOString(),
+      });
+
+      if (error) throw error;
+
+      toast({
+        title: 'Success!',
+        description: 'Your profile has been updated.',
+      });
+      // Trigger a storage event to update header
+       window.dispatchEvent(new Event('storage'));
+    } catch (error) {
+       toast({ title: 'Error updating profile', variant: 'destructive' });
+    } finally {
+        setSaving(false);
     }
   };
   
-  const handleDeletePhoto = () => {
-    setProfilePhoto(null);
-     const userProfile = { firstName, lastName, email, photo: null };
-    localStorage.setItem('userProfile', JSON.stringify(userProfile));
-    window.dispatchEvent(new Event('storage'));
-     toast({
-      title: 'Photo Removed',
-      description: 'Your profile photo has been deleted.',
-    });
+  const handlePhotoUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (!user) return;
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    try {
+      setUploading(true);
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${user.id}.${fileExt}`;
+      const filePath = `avatars/${fileName}`;
+      
+      const { error: uploadError } = await supabase.storage
+        .from('avatars')
+        .upload(filePath, file, { upsert: true });
+
+      if (uploadError) throw uploadError;
+
+      const { data: { publicUrl } } = supabase.storage
+        .from('avatars')
+        .getPublicUrl(filePath);
+      
+      setProfilePhoto(publicUrl);
+
+      const { error: dbError } = await supabase.from('profiles').upsert({
+        id: user.id,
+        photo_url: publicUrl,
+      });
+
+      if (dbError) throw dbError;
+
+       window.dispatchEvent(new Event('storage'));
+       toast({ title: 'Photo updated!' });
+    } catch (error) {
+      toast({ title: 'Error uploading photo', variant: 'destructive' });
+    } finally {
+      setUploading(false);
+    }
+  };
+  
+  const handleDeletePhoto = async () => {
+    if (!user) return;
+    try {
+        const { error } = await supabase.from('profiles').upsert({
+            id: user.id,
+            photo_url: null,
+        });
+        if (error) throw error;
+
+        setProfilePhoto(null);
+        window.dispatchEvent(new Event('storage'));
+        toast({
+            title: 'Photo Removed',
+            description: 'Your profile photo has been deleted.',
+        });
+    } catch (error) {
+        toast({ title: 'Error removing photo', variant: 'destructive' });
+    }
   }
 
-  const handleLogout = () => {
-    // In a real app, this would clear auth tokens and redirect.
-    // For this prototype, we'll just show a toast and reload.
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    router.push('/login');
     toast({
       title: 'Logged Out',
       description: 'You have been successfully logged out.',
     });
-    setTimeout(() => {
-        // Here you would typically redirect to the login page
-        // For now, we'll just reload the page as an example.
-        window.location.reload();
-    }, 1000);
   }
 
-  const handleDeleteAccount = () => {
-    // This would clear all user data from localStorage and the backend
-    localStorage.clear();
+  const handleDeleteAccount = async () => {
+    // This needs a server-side function to be implemented securely
     toast({
-      title: 'Account Deleted',
-      description: 'Your account and all data have been permanently deleted.',
+      title: 'Action Required',
+      description: 'Account deletion must be handled via a secure server-side function.',
       variant: 'destructive',
     });
     setIsDeleteDialogOpen(false);
-    setTimeout(() => {
-        // Redirect to a signup or home page
-        window.location.href = '/signup';
-    }, 1000);
   }
 
+  if (loading) {
+    return (
+        <div className="flex justify-center items-center h-full">
+            <Loader2 className="h-8 w-8 animate-spin" />
+        </div>
+    )
+  }
 
   return (
     <>
@@ -120,10 +201,10 @@ export default function SettingsPage() {
                <Avatar className="h-20 w-20">
                 <AvatarImage src={profilePhoto ?? undefined} alt="Profile Photo" />
                 <AvatarFallback>
-                    <User className="h-10 w-10" />
+                    {uploading ? <Loader2 className="h-10 w-10 animate-spin" /> : <User className="h-10 w-10" />}
                 </AvatarFallback>
               </Avatar>
-              {profilePhoto && (
+              {profilePhoto && !uploading && (
                  <div className="absolute inset-0 bg-black/50 flex items-center justify-center rounded-full opacity-0 group-hover:opacity-100 transition-opacity">
                     <Button
                         variant="ghost"
@@ -138,7 +219,9 @@ export default function SettingsPage() {
               )}
             </div>
              <div className="flex flex-col gap-2">
-                <Button onClick={() => fileInputRef.current?.click()}>Change Photo</Button>
+                <Button onClick={() => fileInputRef.current?.click()} disabled={uploading}>
+                  {uploading ? 'Uploading...' : 'Change Photo'}
+                </Button>
                 <p className="text-xs text-muted-foreground">JPG, GIF or PNG. 1MB max.</p>
              </div>
               <Input 
@@ -147,6 +230,7 @@ export default function SettingsPage() {
                 className="hidden" 
                 accept="image/png, image/jpeg, image/gif" 
                 onChange={handlePhotoUpload} 
+                disabled={uploading}
               />
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -173,12 +257,15 @@ export default function SettingsPage() {
               id="email"
               type="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              disabled
             />
           </div>
         </CardContent>
         <CardFooter>
-           <Button onClick={handleSaveChanges}>Save Changes</Button>
+           <Button onClick={handleSaveChanges} disabled={saving}>
+               {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+               {saving ? 'Saving...' : 'Save Changes'}
+            </Button>
         </CardFooter>
       </Card>
       

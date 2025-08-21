@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -15,22 +15,32 @@ import {
 import { SidebarTrigger, useSidebar } from '@/components/ui/sidebar';
 import { BrainCircuit, User } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { createClient } from '@/lib/supabase/client';
+
 
 export default function Header() {
   const { isMobile } = useSidebar();
   const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
   const pathname = usePathname();
+  const router = useRouter();
+  const supabase = createClient();
 
+  const loadProfile = useCallback(async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user) {
+        const { data, error } = await supabase
+        .from('profiles')
+        .select(`photo_url`)
+        .eq('id', user.id)
+        .single();
+        if (data) {
+            setProfilePhoto(data.photo_url || null);
+        }
+    }
+  }, [supabase]);
+  
   useEffect(() => {
-    const loadProfile = () => {
-      const storedProfile = localStorage.getItem('userProfile');
-      if (storedProfile) {
-        const { photo } = JSON.parse(storedProfile);
-        setProfilePhoto(photo || null);
-      }
-    };
-    
     loadProfile();
 
     // Listen for changes to local storage from other tabs
@@ -40,7 +50,13 @@ export default function Header() {
     return () => {
       window.removeEventListener('storage', loadProfile);
     };
-  }, []);
+  }, [loadProfile]);
+  
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    router.push('/login');
+    router.refresh();
+  }
   
   return (
     <header className="sticky top-0 z-10 flex h-16 items-center justify-between gap-4 border-b bg-background px-4 md:px-6">
@@ -73,7 +89,7 @@ export default function Header() {
             </Link>
             <DropdownMenuItem>Support</DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>Logout</DropdownMenuItem>
+            <DropdownMenuItem onClick={handleLogout}>Logout</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

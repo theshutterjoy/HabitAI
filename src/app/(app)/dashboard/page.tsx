@@ -1,112 +1,162 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { AddHabitSheet } from '@/components/dashboard/add-habit-sheet';
 import { EditHabitSheet } from '@/components/dashboard/edit-habit-sheet';
 import { HabitCard } from '@/components/dashboard/habit-card';
 import { ProgressChart } from '@/components/dashboard/progress-chart';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  habits as initialHabits,
-} from '@/lib/placeholder-data';
-import { Plus, Sparkles } from 'lucide-react';
+import { Plus, Sparkles, Loader2 } from 'lucide-react';
 import type { Habit, DayOfWeek, DailyProgressRecord, WeeklyProgress } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { subDays, format } from 'date-fns';
+import { subDays, format, parseISO, startOfDay, formatISO } from 'date-fns';
 import { HabitHistoryDialog } from '@/components/dashboard/habit-history-dialog';
 import { HabitTip } from '@/components/dashboard/habit-tip';
 import { AICompanionDialog } from '@/components/dashboard/ai-companion-dialog';
 import { DailyProgress } from '@/components/dashboard/daily-progress';
-import { cn } from '@/lib/utils';
+import { createClient } from '@/lib/supabase/client';
+import type { User } from '@supabase/supabase-js';
+import { migrateLocalStorageToSupabase } from '@/services/migration-service';
 
 
 export const dynamic = 'force-dynamic';
 
 export default function DashboardPage() {
+  const supabase = createClient();
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
   const [habits, setHabits] = useState<Habit[]>([]);
-  const [isClient, setIsClient] = useState(false);
   const [selectedHabit, setSelectedHabit] = useState<Habit | null>(null);
   const [isAddSheetOpen, setIsAddSheetOpen] = useState(false);
   const [isAICompanionOpen, setIsAICompanionOpen] = useState(false);
   const [dailyProgressHistory, setDailyProgressHistory] = useState<DailyProgressRecord[]>([]);
   const [selectedHistoryRecord, setSelectedHistoryRecord] = useState<DailyProgressRecord | null>(null);
-  const [userName, setUserName] = useState('Alex');
+  const [userName, setUserName] = useState('there');
 
-
-  useEffect(() => {
-    setIsClient(true);
+  const fetchDashboardData = useCallback(async (user: User) => {
     try {
-      const storedHabits = localStorage.getItem('habits');
-      const storedHistory = localStorage.getItem('dailyProgressHistory');
-      const lastVisit = localStorage.getItem('lastVisit');
-      const storedUser = localStorage.getItem('userProfile');
-      if (storedUser) {
-        const user = JSON.parse(storedUser);
-        setUserName(user.firstName || 'Alex');
+      setLoading(true);
+
+      // --- Data Migration ---
+      const migrationDone = await migrateLocalStorageToSupabase(supabase, user);
+      if (migrationDone) {
+        console.log("Local data migrated to Supabase. Clearing local storage.");
+        localStorage.removeItem('habits');
+        localStorage.removeItem('dailyProgressHistory');
+        localStorage.removeItem('userProfile');
+        localStorage.removeItem('lastVisit');
       }
       
-      const today = new Date().toDateString();
-      const yesterday = new Date();
-      yesterday.setDate(yesterday.getDate() - 1);
-      const yesterdayString = yesterday.toDateString();
+      const { data: profile, error: profileError } = await supabase
+        .from('profiles')
+        .select('first_name')
+        .eq('id', user.id)
+        .single();
+      
+      if (profileError) throw profileError;
+      setUserName(profile?.first_name || 'there');
+      
+      const { data: habitsData, error: habitsError } = await supabase
+        .from('habits')
+        .select('*')
+        .eq('user_id', user.id);
+      
+      if (habitsError) throw habitsError;
+      
+      const today = startOfDay(new Date());
+      const { data: todayProgress, error: progressError } = await supabase
+        .from('daily_progress')
+        .select('completed_habits')
+        .eq('user_id', user.id)
+        .eq('date', formatISO(today, { representation: 'date' }))
+        .single();
 
-
-      let habitsToLoad: Habit[] = storedHabits ? JSON.parse(storedHabits) : initialHabits;
-      let historyToLoad: DailyProgressRecord[] = storedHistory ? JSON.parse(storedHistory) : [];
-
-      if (lastVisit && lastVisit !== today && lastVisit === yesterdayString) {
-          const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-          const yesterdayDay = dayMap[yesterday.getDay()];
-          
-          // Use the habits from yesterday's record for calculation, not the reset ones.
-          const existingRecordIndex = historyToLoad.findIndex(r => r.date === yesterdayString);
-          const yesterdaysHabitsState = existingRecordIndex > -1 ? historyToLoad[existingRecordIndex].habits : habitsToLoad;
-
-          const activeYesterdaysHabits = yesterdaysHabitsState.filter(h => h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(yesterdayDay)));
-          const completedCount = activeYesterdaysHabits.filter(h => h.currentValue >= (h.goal ?? 1)).length;
-          const totalCount = activeYesterdaysHabits.length;
-          const completionPercentage = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
-          
-          const newRecord: DailyProgressRecord = { 
-            date: yesterdayString, 
-            completionPercentage, 
-            completedCount,
-            habits: yesterdaysHabitsState 
-          };
-
-          if (existingRecordIndex > -1) {
-            historyToLoad[existingRecordIndex] = newRecord;
-          } else {
-            historyToLoad.push(newRecord);
-          }
-          
-          historyToLoad = historyToLoad.slice(-90);
-          setDailyProgressHistory(historyToLoad);
-          localStorage.setItem('dailyProgressHistory', JSON.stringify(historyToLoad));
+      if (progressError && progressError.code !== 'PGRST116') { // Ignore 'no rows found'
+          throw progressError;
       }
       
-      if (lastVisit !== today) {
-        habitsToLoad = habitsToLoad.map(habit => 
-          ({ ...habit, currentValue: 0 })
-        );
-        localStorage.setItem('lastVisit', today);
-      }
+      const completedHabitsMap = new Map(Object.entries(todayProgress?.completed_habits || {}));
       
-      setHabits(habitsToLoad);
-      if (storedHistory) {
-        setDailyProgressHistory(JSON.parse(storedHistory));
-      }
+      const loadedHabits = habitsData.map(h => ({
+          ...h,
+          id: h.id,
+          currentValue: completedHabitsMap.get(h.id) || 0,
+          daysOfWeek: h.days_of_week as DayOfWeek[] || undefined
+      }));
+      setHabits(loadedHabits);
+
+      const ninetyDaysAgo = formatISO(subDays(new Date(), 90), { representation: 'date' });
+      const { data: historyData, error: historyError } = await supabase
+        .from('daily_progress')
+        .select('*')
+        .eq('user_id', user.id)
+        .gte('date', ninetyDaysAgo);
+
+      if (historyError) throw historyError;
+      setDailyProgressHistory(historyData);
 
     } catch (error) {
-        console.error("Failed to parse data from localStorage", error);
-        setHabits(initialHabits);
+      console.error("Error loading dashboard data:", error);
+    } finally {
+      setLoading(false);
     }
-  }, []);
+  }, [supabase]);
+
+  useEffect(() => {
+    const getUserAndData = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        setUser(user);
+        fetchDashboardData(user);
+      }
+    };
+    getUserAndData();
+  }, [supabase, fetchDashboardData]);
+
+  // Update progress in DB whenever habits change
+  useEffect(() => {
+    const saveProgress = async () => {
+      if (!user || loading) return;
+      
+      const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+      const todayDay = dayMap[new Date().getDay()];
+      const todaysHabits = habits.filter(h => h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay)));
+      
+      if (todaysHabits.length === 0) return;
+
+      const completedCount = todaysHabits.filter(h => h.currentValue >= (h.goal ?? 1)).length;
+      const totalCount = todaysHabits.length;
+      const completionPercentage = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
+      
+      const completed_habits = habits.reduce((acc, habit) => {
+        if (habit.currentValue > 0) {
+          acc[habit.id] = habit.currentValue;
+        }
+        return acc;
+      }, {} as {[key: string]: number});
+
+      const todayRecord = {
+        user_id: user.id,
+        date: formatISO(new Date(), { representation: 'date' }),
+        completed_habits,
+        completed_count: completedCount,
+        total_count: totalCount,
+        completion_percentage: completionPercentage,
+      };
+
+      const { error } = await supabase.from('daily_progress').upsert(todayRecord, {
+        onConflict: 'user_id, date',
+      });
+      if (error) console.error("Error saving progress:", error);
+
+    };
+    saveProgress();
+  }, [habits, user, loading, supabase]);
 
   const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-  const todayDay = isClient ? dayMap[new Date().getDay()] : 'sun';
+  const todayDay = dayMap[new Date().getDay()];
 
   const todaysHabits = habits.filter(h => h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay)));
   const weeklyHabits = habits.filter(h => h.frequency === 'weekly');
@@ -115,52 +165,59 @@ export default function DashboardPage() {
   const totalTodaysHabits = todaysHabits.length;
   const completionPercentage = totalTodaysHabits > 0 ? (completedHabitsCount / totalTodaysHabits) * 100 : 0;
 
-  useEffect(() => {
-    if (isClient) {
-      localStorage.setItem('habits', JSON.stringify(habits));
-      
-      const todayString = new Date().toDateString();
-      setDailyProgressHistory(prevHistory => {
-        const historyCopy = [...prevHistory];
-        const todayIndex = historyCopy.findIndex(r => r.date === todayString);
-        const newRecord: DailyProgressRecord = { 
-          date: todayString, 
-          completionPercentage, 
-          completedCount: completedHabitsCount,
-          habits: habits
-        };
-        
-        if (todayIndex > -1) {
-          historyCopy[todayIndex] = newRecord;
-        } else {
-          historyCopy.push(newRecord);
-        }
 
-        const sortedHistory = historyCopy.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-        const finalHistory = sortedHistory.slice(-90);
-
-        localStorage.setItem('dailyProgressHistory', JSON.stringify(finalHistory));
-        
-        return finalHistory;
-      });
-    }
-  }, [habits, isClient, completionPercentage, completedHabitsCount]);
-
-  const addHabit = (newHabit: Omit<Habit, 'id' | 'currentValue'>) => {
-    const habitToAdd: Habit = {
+  const addHabit = async (newHabit: Omit<Habit, 'id' | 'currentValue'>) => {
+    if (!user) return;
+    const habitToInsert = {
       ...newHabit,
-      id: Date.now().toString(),
-      currentValue: 0,
+      user_id: user.id,
+      days_of_week: newHabit.daysOfWeek
     };
-    setHabits((prevHabits) => [...prevHabits, habitToAdd]);
+    
+    // @ts-ignore
+    delete habitToInsert.daysOfWeek;
+
+    const { data, error } = await supabase
+      .from('habits')
+      .insert(habitToInsert)
+      .select()
+      .single();
+
+    if (error) {
+      console.error('Error adding habit:', error);
+      return;
+    }
+    
+    const newHabitFull: Habit = {
+        ...data,
+        id: data.id,
+        currentValue: 0,
+        daysOfWeek: data.days_of_week as DayOfWeek[] || undefined
+    };
+    setHabits((prevHabits) => [...prevHabits, newHabitFull]);
   };
 
-  const updateHabit = (updatedHabit: Habit) => {
+  const updateHabit = async (updatedHabit: Habit) => {
+    const { id, name, goal, unit, frequency, icon, color, daysOfWeek } = updatedHabit;
+     const { error } = await supabase
+      .from('habits')
+      .update({ name, goal, unit, frequency, icon, color, days_of_week: daysOfWeek })
+      .eq('id', id);
+    
+    if (error) {
+      console.error('Error updating habit', error);
+      return;
+    }
     setHabits(habits.map(h => h.id === updatedHabit.id ? updatedHabit : h));
     setSelectedHabit(null);
   };
   
-  const deleteHabit = (habitId: string) => {
+  const deleteHabit = async (habitId: string) => {
+    const { error } = await supabase.from('habits').delete().eq('id', habitId);
+    if (error) {
+      console.error('Error deleting habit', error);
+      return;
+    }
     setHabits(habits.filter(h => h.id !== habitId));
     setSelectedHabit(null);
   };
@@ -182,7 +239,7 @@ export default function DashboardPage() {
   };
   
   const renderHabitList = (habitList: Habit[], isTodayView: boolean) => {
-    if (!isClient) return <p>Loading habits...</p>;
+    if (loading) return <p>Loading habits...</p>;
     
     if (habitList.length === 0) {
       return (
@@ -232,14 +289,22 @@ export default function DashboardPage() {
   
     const weeklyChartData: WeeklyProgress[] = Array.from({ length: 7 }).map((_, i) => {
         const date = subDays(new Date(), i);
-        const dateString = date.toDateString();
+        const dateString = formatISO(date, { representation: 'date' });
         const record = dailyProgressHistory.find(r => r.date === dateString);
         return {
             date: date.toISOString(),
             day: format(date, 'E'),
-            value: record?.completedCount ?? 0,
+            value: record?.completed_count ?? 0,
         };
     }).reverse();
+    
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <Loader2 className="h-12 w-12 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <>

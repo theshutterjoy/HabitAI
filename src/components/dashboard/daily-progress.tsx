@@ -4,6 +4,7 @@
 import { Card } from '@/components/ui/card';
 import type { DailyProgressRecord } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { format, formatISO, parseISO } from 'date-fns';
 
 interface DailyProgressProps {
   percentage: number;
@@ -19,14 +20,13 @@ const StreakGrid = ({ history, onDayClick }: { history: DailyProgressRecord[], o
     return date;
   }).reverse();
 
-  const historyMap = new Map(history.map(record => [new Date(record.date).toDateString(), record.completionPercentage]));
+  const historyMap = new Map(history.map(record => [record.date, record.completion_percentage]));
 
   return (
     <div className="grid grid-cols-12 grid-rows-7 gap-1.5 overflow-x-auto md:overflow-visible">
       {days.map((day) => {
-        const dateString = day.toDateString();
+        const dateString = formatISO(day, { representation: 'date' });
         const completion = historyMap.get(dateString);
-        const dayKey = day.toISOString().split('T')[0];
         
         let dotClass = 'bg-muted/50'; // Empty
         if (completion !== undefined) {
@@ -39,7 +39,7 @@ const StreakGrid = ({ history, onDayClick }: { history: DailyProgressRecord[], o
         
         return (
           <button 
-            key={dayKey} 
+            key={dateString} 
             className={cn('w-3 h-3 rounded-sm transition-transform hover:scale-125 focus:outline-none focus:ring-2 focus:ring-ring', dotClass)}
             onClick={() => onDayClick(dateString)}
             aria-label={`View habits for ${day.toLocaleDateString()}`}

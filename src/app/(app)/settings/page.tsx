@@ -53,7 +53,7 @@ export default function SettingsPage() {
           <CardDescription>Update your personal information.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="space-y-4 md:space-y-0 md:grid md:grid-cols-2 md:gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="firstName">First Name</Label>
               <Input

@@ -13,7 +13,6 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { subDays, format, parseISO, startOfDay, formatISO, getDay } from 'date-fns';
 import { HabitHistoryDialog } from '@/components/dashboard/habit-history-dialog';
-import { HabitTip } from '@/components/dashboard/habit-tip';
 import { AICompanionDialog } from '@/components/dashboard/ai-companion-dialog';
 import { DailyProgress } from '@/components/dashboard/daily-progress';
 import { auth, db } from '@/lib/firebase/client';
@@ -42,6 +41,11 @@ export function DashboardClient() {
   const [isAddSheetOpen, setIsAddSheetOpen] = useState(false);
   const [isAICompanionOpen, setIsAICompanionOpen] = useState(false);
   const [selectedHistoryRecord, setSelectedHistoryRecord] = useState<DailyProgressRecord | null>(null);
+  const [currentDate, setCurrentDate] = useState('');
+
+  useEffect(() => {
+    setCurrentDate(format(new Date(), 'MMM d, yyyy'));
+  }, []);
   
   // Handle Auth State Change
   useEffect(() => {
@@ -318,7 +322,7 @@ export function DashboardClient() {
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div>
               <h1 className="text-3xl font-bold tracking-tight">Welcome, {userName}</h1>
-              <HabitTip />
+              {currentDate && <p className="text-muted-foreground mt-2 text-sm">Today is {currentDate}</p>}
             </div>
              <div className="flex items-center gap-2">
                 {isGuest ? (
@@ -327,16 +331,14 @@ export function DashboardClient() {
                     </Button>
                 ) : (
                     <>
-                        <div className="hidden md:flex relative p-px rounded-md bg-ai-gradient">
-                           <Button
-                              size="lg"
-                              className="bg-background text-foreground hover:bg-accent/10 hover:text-white"
-                              onClick={() => setIsAICompanionOpen(true)}
-                           >
-                              <Sparkles className="mr-2 h-5 w-5" />
-                              AI Companion
-                          </Button>
-                         </div>
+                        <Button
+                            size="lg"
+                            className="hidden md:flex bg-background text-foreground hover:bg-accent/10 hover:text-white relative bg-clip-padding before:absolute before:inset-0 before:-z-10 before:rounded-md before:bg-ai-gradient before:content-['']"
+                            onClick={() => setIsAICompanionOpen(true)}
+                        >
+                            <Sparkles className="mr-2 h-5 w-5" />
+                            AI Companion
+                        </Button>
                       <Button size="lg" className="hidden md:flex" onClick={() => setIsAddSheetOpen(true)}>
                           <Plus className="mr-2 h-5 w-5" />
                           Add New Habit

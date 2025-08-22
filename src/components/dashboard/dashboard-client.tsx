@@ -329,14 +329,16 @@ export function DashboardClient() {
                     </Button>
                 ) : (
                     <>
-                        <Button
-                            size="lg"
-                            className="hidden md:flex bg-background text-foreground hover:bg-accent/10 hover:text-white relative bg-clip-padding before:absolute before:inset-0 before:-z-10 before:rounded-md before:bg-ai-gradient before:content-['']"
-                            onClick={() => setIsAICompanionOpen(true)}
-                        >
-                            <Sparkles className="mr-2 h-5 w-5" />
-                            AI Companion
-                        </Button>
+                        <div className="hidden md:block p-0.5 rounded-md bg-ai-gradient">
+                            <Button
+                                size="lg"
+                                className="bg-background text-foreground hover:bg-accent/10 hover:text-white"
+                                onClick={() => setIsAICompanionOpen(true)}
+                            >
+                                <Sparkles className="mr-2 h-5 w-5" />
+                                AI Companion
+                            </Button>
+                        </div>
                       <Button size="lg" className="hidden md:flex" onClick={() => setIsAddSheetOpen(true)}>
                           <Plus className="mr-2 h-5 w-5" />
                           Add New Habit

@@ -46,61 +46,63 @@ export function HabitCard({ habit, onToggleComplete, onEdit, isTodayView = false
 
   return (
     <Card className={cn('flex flex-col justify-between', isComplete && isTodayView ? 'bg-primary/10 border-primary/20' : '')}>
-      <CardContent className="p-4">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 flex-1 min-w-0">
-            {isTodayView && (
-              <Checkbox 
-                id={`complete-${habit.id}`} 
-                checked={isComplete}
-                onCheckedChange={(checked) => onToggleComplete(habit.id, !!checked)}
-              />
-            )}
-            <div className='flex-1 min-w-0'>
-              <Label 
-                htmlFor={isTodayView ? `complete-${habit.id}` : undefined} 
-                className={cn(
-                  "font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 truncate",
-                  isTodayView && "cursor-pointer"
-                )}
-                title={habit.name}
-              >
-                {habit.name}
-              </Label>
-               {habit.goal && habit.goal > 1 && (
-                <p className="text-xs text-muted-foreground pt-1">
-                  Goal: {habit.goal} {habit.unit}
-                </p>
+      <CardContent className="p-4 flex flex-col justify-between flex-1">
+        <div>
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3 flex-1 min-w-0">
+              {isTodayView && (
+                <Checkbox 
+                  id={`complete-${habit.id}`} 
+                  checked={isComplete}
+                  onCheckedChange={(checked) => onToggleComplete(habit.id, !!checked)}
+                />
               )}
+              <div className='flex-1 min-w-0'>
+                <Label 
+                  htmlFor={isTodayView ? `complete-${habit.id}` : undefined} 
+                  className={cn(
+                    "font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 truncate",
+                    isTodayView && "cursor-pointer"
+                  )}
+                  title={habit.name}
+                >
+                  {habit.name}
+                </Label>
+                 {habit.goal && habit.goal > 1 && (
+                  <p className="text-xs text-muted-foreground pt-1">
+                    Goal: {habit.goal} {habit.unit}
+                  </p>
+                )}
+              </div>
             </div>
-          </div>
-          
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <Icon className="h-5 w-5 text-muted-foreground" style={{ color: habit.color }} />
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-6 w-6">
-                  <MoreHorizontal className="h-4 w-4" />
-                  <span className="sr-only">More options</span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={onEdit}>
-                  Edit
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            
+            <div className="flex items-center gap-2 flex-shrink-0">
+              <Icon className="h-5 w-5 text-muted-foreground" style={{ color: habit.color }} />
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="h-6 w-6">
+                    <MoreHorizontal className="h-4 w-4" />
+                    <span className="sr-only">More options</span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={onEdit}>
+                    Edit
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </div>
         </div>
 
-        <div className="flex items-center justify-between text-sm text-muted-foreground h-5 mt-2">
+        <div className="text-sm text-muted-foreground h-5 mt-2">
            {isWeekly && habit.daysOfWeek && habit.daysOfWeek.length > 0 && (
             <p className="text-xs">
               {formatDays(habit.daysOfWeek)}
             </p>
           )}
           {isTodayView && isComplete && (
-            <div className="flex items-center gap-1 text-accent ml-auto">
+            <div className="flex justify-end items-center gap-1 text-accent">
               <CheckCircle2 className="h-4 w-4" />
               <span className="text-xs">Completed</span>
             </div>

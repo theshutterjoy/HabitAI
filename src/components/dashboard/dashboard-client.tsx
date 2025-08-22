@@ -26,6 +26,7 @@ interface StoredData {
 }
 
 const today = startOfDay(new Date());
+const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
 const defaultUserData: StoredData = {
   habits: [],
@@ -33,6 +34,7 @@ const defaultUserData: StoredData = {
 };
 
 const loadDataFromLocalStorage = (key: string): StoredData => {
+  if (typeof window === 'undefined') return defaultUserData;
   const data = localStorage.getItem(key);
   if (data) {
     try {
@@ -68,19 +70,19 @@ export function DashboardClient() {
   
   // Handle Auth State Change, Profile Fetching, and Data Loading
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
         setLoading(true);
-        setIsDataLoaded(false); // Reset data loaded flag on auth change
+        setIsDataLoaded(false);
 
-        if (user) {
-            setUser(user);
+        if (currentUser) {
+            setUser(currentUser);
             setIsGuest(false);
             
-            const userDocRef = doc(db, 'users', user.uid);
+            const userDocRef = doc(db, 'users', currentUser.uid);
             const profileSnap = await getDoc(userDocRef);
             setUserName(profileSnap.exists() ? profileSnap.data().firstName || 'there' : 'there');
             
-            const userKey = `habits-data-${user.uid}`;
+            const userKey = `habits-data-${currentUser.uid}`;
             const userData = loadDataFromLocalStorage(userKey);
             
             setHabits(userData.habits);
@@ -102,12 +104,15 @@ export function DashboardClient() {
     return () => unsubscribe();
   }, []);
 
-  const updateTodaysProgress = useCallback((updatedHabits: Habit[]) => {
-    const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+
+  // Recalculate today's progress whenever habits change
+  useEffect(() => {
+    if (!isDataLoaded) return;
+
     const todayDay = dayMap[getDay(today)];
     const todayDateISO = formatISO(today, { representation: 'date' });
 
-    const todaysHabits = updatedHabits.filter(h => 
+    const todaysHabits = habits.filter(h => 
         h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay))
     );
 
@@ -139,9 +144,10 @@ export function DashboardClient() {
             completionPercentage,
         };
 
-        return [...otherDays, todayRecord];
+        return [...otherDays, todayRecord].sort((a,b) => a.date.localeCompare(b.date));
     });
-  }, []);
+
+  }, [habits, isDataLoaded]);
 
 
   // Persist data to localStorage whenever it changes
@@ -150,12 +156,13 @@ export function DashboardClient() {
 
     const key = isGuest ? 'habits-data-guest' : (user ? `habits-data-${user.uid}` : null);
     if (key) {
+        // We only persist the daily progress history, since it now contains today's habit status
         const data: StoredData = { habits, history: dailyProgressHistory };
         localStorage.setItem(key, JSON.stringify(data));
     }
-  }, [habits, dailyProgressHistory, user, isGuest, isDataLoaded]);
+  }, [dailyProgressHistory, habits, user, isGuest, isDataLoaded]);
 
-  const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+
   const todayDay = dayMap[getDay(today)];
 
   const todaysHabits = habits.filter(h => h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay)));
@@ -170,40 +177,42 @@ export function DashboardClient() {
       id: new Date().toISOString() + Math.random().toString(), // Simple unique ID
       currentValue: 0,
     };
-    const updatedHabits = [...habits, newHabit];
-    setHabits(updatedHabits);
-    updateTodaysProgress(updatedHabits);
+    setHabits(prevHabits => [...prevHabits, newHabit]);
   };
 
   const updateHabit = (updatedHabit: Habit) => {
-    const updatedHabits = habits.map(h => h.id === updatedHabit.id ? updatedHabit : h)
-    setHabits(updatedHabits);
-    updateTodaysProgress(updatedHabits);
+    setHabits(prevHabits => prevHabits.map(h => h.id === updatedHabit.id ? updatedHabit : h));
     setSelectedHabit(null);
   };
   
   const deleteHabit = (habitId: string) => {
-    const updatedHabits = habits.filter(h => h.id !== habitId);
-    setHabits(updatedHabits);
-    updateTodaysProgress(updatedHabits);
+    setHabits(prevHabits => prevHabits.filter(h => h.id !== habitId));
     setSelectedHabit(null);
   };
 
   const toggleHabitCompletion = (habitId: string, isComplete: boolean) => {
-    const updatedHabits = habits.map(h => {
-      if (h.id === habitId) {
-        return { ...h, currentValue: isComplete ? (h.goal ?? 1) : 0 };
-      }
-      return h;
-    })
-    setHabits(updatedHabits);
-    updateTodaysProgress(updatedHabits);
+    setHabits(prevHabits => 
+      prevHabits.map(h => {
+        if (h.id === habitId) {
+          return { ...h, currentValue: isComplete ? (h.goal ?? 1) : 0 };
+        }
+        return h;
+      })
+    );
   };
 
   const handleDayClick = (date: string) => {
     const record = dailyProgressHistory.find(r => r.date === date);
     if (record) {
       setSelectedHistoryRecord(record);
+    } else {
+       setSelectedHistoryRecord({
+         date: date,
+         completed_habits: {},
+         completedCount: 0,
+         totalCount: 0,
+         completionPercentage: 0
+       });
     }
   };
   
@@ -384,3 +393,5 @@ export function DashboardClient() {
       </>
   );
 }
+
+    

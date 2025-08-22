@@ -1,40 +1,57 @@
 
-import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-import { subDays, format, parseISO, startOfDay, formatISO } from 'date-fns';
+import { subDays, formatISO, parseISO, startOfDay } from 'date-fns';
 import type { Habit, DailyProgressRecord } from '@/lib/types';
 import { DashboardClient } from '@/components/dashboard/dashboard-client';
+import type { User } from '@supabase/supabase-js';
 
 export const dynamic = 'force-dynamic';
 
 export default async function DashboardPage() {
   const supabase = createClient();
   
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) {
-    redirect('/login');
-  }
+  // Temporarily disable auth check and create a mock user
+  // const { data: { user } } = await supabase.auth.getUser();
+  // if (!user) {
+  //   redirect('/login');
+  // }
+  const user: User | null = {
+    id: 'guest-user',
+    app_metadata: {},
+    user_metadata: {},
+    aud: 'authenticated',
+    created_at: new Date().toISOString(),
+  };
 
   const today = startOfDay(new Date());
   const ninetyDaysAgo = formatISO(subDays(today, 90), { representation: 'date' });
   const todayISO = formatISO(today, { representation: 'date' });
 
-  const [
-      { data: profile, error: profileError },
-      { data: habitsData, error: habitsError },
-      { data: todayProgress, error: progressError },
-      { data: historyData, error: historyError }
-  ] = await Promise.all([
-      supabase.from('profiles').select('first_name').eq('id', user.id).single(),
-      supabase.from('habits').select('*').eq('user_id', user.id),
-      supabase.from('daily_progress').select('completed_habits').eq('user_id', user.id).eq('date', todayISO).single(),
-      supabase.from('daily_progress').select('*').eq('user_id', user.id).gte('date', ninetyDaysAgo)
-  ]);
+  let profile, habitsData, todayProgress, historyData;
 
-  if (profileError && profileError.code !== 'PGRST116') throw profileError;
-  if (habitsError) throw habitsError;
-  if (progressError && progressError.code !== 'PGRST116') throw progressError;
-  if (historyError) throw historyError;
+  if (user) {
+    const [
+        { data: profileData, error: profileError },
+        { data: habitsResult, error: habitsError },
+        { data: progressResult, error: progressError },
+        { data: historyResult, error: historyError }
+    ] = await Promise.all([
+        supabase.from('profiles').select('first_name').eq('id', user.id).single(),
+        supabase.from('habits').select('*').eq('user_id', user.id),
+        supabase.from('daily_progress').select('completed_habits').eq('user_id', user.id).eq('date', todayISO).single(),
+        supabase.from('daily_progress').select('*').eq('user_id', user.id).gte('date', ninetyDaysAgo)
+    ]);
+    
+    if (profileError && profileError.code !== 'PGRST116') console.error(profileError);
+    if (habitsError) console.error(habitsError);
+    if (progressError && progressError.code !== 'PGRST116') console.error(progressError);
+    if (historyError) console.error(historyError);
+
+    profile = profileData;
+    habitsData = habitsResult;
+    todayProgress = progressResult;
+    historyData = historyResult;
+  }
   
   const userName = profile?.first_name || 'there';
 

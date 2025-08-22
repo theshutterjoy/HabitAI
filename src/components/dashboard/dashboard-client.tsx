@@ -107,6 +107,8 @@ export function DashboardClient() {
       const todayDay = dayMap[getDay(today)];
       const todaysHabits = habits.filter(h => h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay)));
       
+      if (todaysHabits.length === 0) return;
+
       const completedCount = todaysHabits.filter(h => h.currentValue >= (h.goal ?? 1)).length;
       const totalCount = todaysHabits.length;
       const completionPercentage = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
@@ -147,9 +149,7 @@ export function DashboardClient() {
       }
     };
     
-    if (user && habits.length > 0) {
-        saveProgress();
-    }
+    saveProgress();
   }, [habits, user, today]);
 
   const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];

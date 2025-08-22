@@ -43,25 +43,32 @@ export function DashboardClient() {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
         setUser(user);
+
+        const fetchProfileWithRetry = async (retries = 3, delay = 500) => {
+            for (let i = 0; i < retries; i++) {
+                const userDocRef = doc(db, 'users', user.uid);
+                const profileSnap = await getDoc(userDocRef);
+                if (profileSnap.exists()) {
+                    setUserName(profileSnap.data().firstName || 'there');
+                    return; // Exit if profile is found
+                }
+                // Wait before retrying
+                await new Promise(res => setTimeout(res, delay));
+            }
+        };
         
-        // Fetch profile, habits, and progress in parallel
-        const userDocRef = doc(db, 'users', user.uid);
+        // Fetch habits and progress in parallel
         const habitsCollectionRef = collection(db, `users/${user.uid}/habits`);
         const ninetyDaysAgo = formatISO(subDays(today, 90), { representation: 'date' });
         const progressCollectionRef = collection(db, `users/${user.uid}/daily_progress`);
         const progressQuery = query(progressCollectionRef, where("date", ">=", ninetyDaysAgo));
 
-        const [profileSnap, habitsSnap, progressSnap] = await Promise.all([
-          getDoc(userDocRef),
+        const [habitsSnap, progressSnap] = await Promise.all([
           getDocs(habitsCollectionRef),
-          getDocs(progressQuery)
+          getDocs(progressQuery),
+          fetchProfileWithRetry()
         ]);
         
-        // Process profile
-        if (profileSnap.exists()) {
-          setUserName(profileSnap.data().firstName || 'there');
-        }
-
         // Process habits
         const initialHabits: Habit[] = habitsSnap.docs.map(doc => ({
             id: doc.id,

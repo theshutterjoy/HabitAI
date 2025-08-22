@@ -1,3 +1,4 @@
+
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -12,17 +13,25 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar';
-import { BrainCircuit, LayoutDashboard, Settings } from 'lucide-react';
+import { BrainCircuit, LayoutDashboard, Settings, History } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useIsMobile } from '@/hooks/use-mobile';
+
 
 export default function AppSidebar() {
   const pathname = usePathname();
   const { state } = useSidebar();
+  const isMobile = useIsMobile();
 
   const menuItems = [
     { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { href: '/history', label: 'History', icon: History },
     { href: '/settings', label: 'Settings', icon: Settings },
   ];
+
+  if (isMobile) {
+    return null;
+  }
 
   return (
     <Sidebar collapsible="icon">

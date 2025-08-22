@@ -11,11 +11,14 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { auth } from '@/lib/firebase/client';
 import { Loader2 } from 'lucide-react';
 import { usePathname } from 'next/navigation';
+import BottomNavbar from '@/components/layout/bottom-navbar';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [loading, setLoading] = React.useState(true);
+  const isMobile = useIsMobile();
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
@@ -48,13 +51,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <AppSidebar />
         <div className="flex flex-col flex-1">
           <Header />
-          <main className="flex-1 p-4 md:p-6 lg:p-8 bg-background">
+          <main className="flex-1 p-4 md:p-6 lg:p-8 bg-background mb-16 md:mb-0">
             {children}
           </main>
         </div>
+        {isMobile && <BottomNavbar />}
       </div>
     </SidebarProvider>
   );
 }
-
-    

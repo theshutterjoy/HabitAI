@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { User, LogOut, Trash2, Loader2 } from 'lucide-react';
+import { User, LogOut, Trash2, Loader2, MessageSquare } from 'lucide-react';
 import { DeleteAccountDialog } from '@/components/settings/delete-account-dialog';
 import { useRouter } from 'next/navigation';
 import { auth, db, storage } from '@/lib/firebase/client';
@@ -274,6 +274,27 @@ export default function SettingsPage() {
                {saving ? 'Saving...' : 'Save Changes'}
             </Button>
         </CardFooter>
+      </Card>
+      
+      <Card>
+        <CardHeader>
+            <CardTitle>Feedback</CardTitle>
+            <CardDescription>We'd love to hear your thoughts on HabitAI.</CardDescription>
+        </CardHeader>
+        <CardContent>
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center">
+                <div>
+                    <h3 className="font-semibold">Share your feedback</h3>
+                    <p className="text-sm text-muted-foreground">Help us improve the app by sharing your experience.</p>
+                </div>
+                <Button asChild className="mt-2 sm:mt-0">
+                    <a href="https://tally.so/r/nWWVLj" target="_blank" rel="noopener noreferrer">
+                        <MessageSquare className="mr-2 h-4 w-4" />
+                        Give Feedback
+                    </a>
+                </Button>
+            </div>
+        </CardContent>
       </Card>
       
       <Card>

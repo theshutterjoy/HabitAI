@@ -182,7 +182,10 @@ export function DashboardClient() {
             totalCount,
             completionPercentage: newCompletionPercentage,
         };
+
+        // Create a new array to ensure React detects the change
         const newHistory = [...prevHistory];
+        
         if (todaysHabitsForCalc.length === 0) {
             if (existingRecordIndex !== -1) {
                 newHistory.splice(existingRecordIndex, 1);
@@ -248,7 +251,6 @@ export function DashboardClient() {
       return (
         <>
         <DailyProgress 
-          key={completionPercentage}
           percentage={completionPercentage} 
           history={dailyProgressHistory}
           onDayClick={handleDayClick}
@@ -391,3 +393,5 @@ export function DashboardClient() {
       </>
   );
 }
+
+    

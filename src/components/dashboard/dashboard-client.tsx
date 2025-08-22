@@ -18,7 +18,7 @@ import { DailyProgress } from '@/components/dashboard/daily-progress';
 import { auth, db } from '@/lib/firebase/client';
 import type { User } from 'firebase/auth';
 import { onAuthStateChanged } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { WeeklyAssistant } from '@/components/dashboard/weekly-assistant';
 import { Separator } from '../ui/separator';
 
@@ -30,32 +30,11 @@ interface StoredData {
 const today = startOfDay(new Date());
 const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
-const defaultUserData: StoredData = {
-  habits: [],
-  history: [],
-};
-
-const loadDataFromLocalStorage = (key: string): StoredData => {
-  if (typeof window === 'undefined') return defaultUserData;
-  const data = localStorage.getItem(key);
-  if (data) {
-    try {
-      return JSON.parse(data);
-    } catch (error) {
-      console.error("Failed to parse data from localStorage", error);
-      return defaultUserData;
-    }
-  }
-  return defaultUserData;
-};
-
-
 export function DashboardClient() {
   const [user, setUser] = useState<User | null>(null);
   const [isGuest, setIsGuest] = useState(false);
   const [userName, setUserName] = useState('there');
   const [loading, setLoading] = useState(true);
-  const [isDataLoaded, setIsDataLoaded] = useState(false);
   
   const [habits, setHabits] = useState<Habit[]>([]);
   const [dailyProgressHistory, setDailyProgressHistory] = useState<DailyProgressRecord[]>([]);
@@ -69,58 +48,57 @@ export function DashboardClient() {
   useEffect(() => {
     setCurrentDate(format(new Date(), 'MMM d, yyyy'));
   }, []);
+
+  const getFirestoreData = useCallback(async (userId: string) => {
+    const userDocRef = doc(db, 'users', userId, 'data', 'habits');
+    const docSnap = await getDoc(userDocRef);
+    if (docSnap.exists()) {
+      const data = docSnap.data() as StoredData;
+      setHabits(data.habits || []);
+      setDailyProgressHistory(data.history || []);
+    } else {
+      setHabits([]);
+      setDailyProgressHistory([]);
+    }
+  }, []);
+
+  const saveFirestoreData = useCallback(async (userId: string, data: StoredData) => {
+      try {
+        const userDocRef = doc(db, 'users', userId, 'data', 'habits');
+        await setDoc(userDocRef, data, { merge: true });
+      } catch (error) {
+        console.error("Error saving data to Firestore:", error);
+      }
+  }, []);
   
-  // Handle Auth State Change, Profile Fetching, and Data Loading
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-        setLoading(true);
-
-        if (currentUser) {
-            setUser(currentUser);
-            setIsGuest(false);
-            
-            const userDocRef = doc(db, 'users', currentUser.uid);
-            const profileSnap = await getDoc(userDocRef);
-            setUserName(profileSnap.exists() ? profileSnap.data().firstName || 'there' : 'there');
-            
-            const userKey = `habits-data-${currentUser.uid}`;
-            const userData = loadDataFromLocalStorage(userKey);
-            
-            setHabits(userData.habits);
-            setDailyProgressHistory(userData.history);
-        } else {
-            setUser(null);
-            setIsGuest(true);
-            setUserName('Guest');
-            
-            const guestData = loadDataFromLocalStorage('habits-data-guest');
-            setHabits(guestData.habits);
-            setDailyProgressHistory(guestData.history);
-        }
-        
-        setIsDataLoaded(true);
-        setLoading(false);
+      setLoading(true);
+      if (currentUser) {
+        setUser(currentUser);
+        setIsGuest(false);
+        const profileDocRef = doc(db, 'users', currentUser.uid);
+        const profileSnap = await getDoc(profileDocRef);
+        setUserName(profileSnap.exists() ? profileSnap.data().firstName || 'there' : 'there');
+        await getFirestoreData(currentUser.uid);
+      } else {
+        router.push('/login');
+      }
+      setLoading(false);
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [getFirestoreData]);
 
 
-  // Persist data to localStorage whenever it changes
   useEffect(() => {
-    if (!isDataLoaded) return;
-
-    const key = isGuest ? 'habits-data-guest' : (user ? `habits-data-${user.uid}` : null);
-    if (key) {
-        // We persist both habits and history
-        const data: StoredData = { habits, history: dailyProgressHistory };
-        localStorage.setItem(key, JSON.stringify(data));
+    if (!loading && user) {
+        const dataToSave: StoredData = { habits, history: dailyProgressHistory };
+        saveFirestoreData(user.uid, dataToSave);
     }
-  }, [dailyProgressHistory, habits, user, isGuest, isDataLoaded]);
-
+  }, [habits, dailyProgressHistory, user, loading, saveFirestoreData]);
 
   const todayDay = dayMap[getDay(today)];
-
   const todaysHabits = habits.filter(h => h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay)));
   const weeklyHabits = habits.filter(h => h.frequency === 'weekly');
   
@@ -130,7 +108,7 @@ export function DashboardClient() {
   const addHabit = (newHabitData: Omit<Habit, 'id' | 'currentValue'>) => {
     const newHabit: Habit = {
       ...newHabitData,
-      id: new Date().toISOString() + Math.random().toString(), // Simple unique ID
+      id: new Date().toISOString() + Math.random().toString(),
       currentValue: 0,
     };
     setHabits(prevHabits => [...prevHabits, newHabit]);
@@ -147,36 +125,40 @@ export function DashboardClient() {
   };
 
   const toggleHabitCompletion = (habitId: string, isComplete: boolean) => {
-    const newHabits = habits.map(h => {
-        if (h.id === habitId) {
-            return { ...h, currentValue: isComplete ? (h.goal ?? 1) : 0 };
-        }
-        return h;
+    let updatedHabits: Habit[] = [];
+
+    setHabits(currentHabits => {
+        updatedHabits = currentHabits.map(h => {
+            if (h.id === habitId) {
+                return { ...h, currentValue: isComplete ? (h.goal ?? 1) : 0 };
+            }
+            return h;
+        });
+        return updatedHabits;
     });
-    setHabits(newHabits);
-
-    const todayDateISO = formatISO(today, { representation: 'date' });
-    const todayDay = dayMap[getDay(today)];
-
-    const todaysHabitsForCalc = newHabits.filter(h => 
-        h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay))
-    );
-    const completedCount = todaysHabitsForCalc.filter(h => h.currentValue >= (h.goal ?? 1)).length;
-    const totalCount = todaysHabitsForCalc.length;
-    const newCompletionPercentage = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
-
-    const completed_habits = todaysHabitsForCalc.reduce((acc, habit) => {
-        acc[habit.id] = {
-            name: habit.name,
-            currentValue: habit.currentValue,
-            goal: habit.goal ?? 1,
-        };
-        return acc;
-    }, {} as StoredData['history'][0]['completed_habits']);
 
     setDailyProgressHistory(prevHistory => {
-        const existingRecordIndex = prevHistory.findIndex(r => r.date === todayDateISO);
+        const todayDateISO = formatISO(today, { representation: 'date' });
         
+        const todaysHabitsForCalc = updatedHabits.filter(h => 
+            h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay))
+        );
+        const completedCount = todaysHabitsForCalc.filter(h => h.currentValue >= (h.goal ?? 1)).length;
+        const totalCount = todaysHabitsForCalc.length;
+        const newCompletionPercentage = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
+
+        const completed_habits = todaysHabitsForCalc.reduce((acc, habit) => {
+            acc[habit.id] = {
+                name: habit.name,
+                currentValue: habit.currentValue,
+                goal: habit.goal ?? 1,
+            };
+            return acc;
+        }, {} as StoredData['history'][0]['completed_habits']);
+
+        const newHistory = [...prevHistory];
+        const existingRecordIndex = newHistory.findIndex(r => r.date === todayDateISO);
+
         const newTodayRecord: DailyProgressRecord = {
             date: todayDateISO,
             completed_habits,
@@ -184,8 +166,6 @@ export function DashboardClient() {
             totalCount,
             completionPercentage: newCompletionPercentage,
         };
-
-        const newHistory = [...prevHistory];
 
         if (existingRecordIndex !== -1) {
             newHistory[existingRecordIndex] = newTodayRecord;
@@ -196,7 +176,6 @@ export function DashboardClient() {
         return newHistory.sort((a, b) => a.date.localeCompare(b.date));
     });
   };
-
 
   const handleDayClick = (date: string) => {
     const record = dailyProgressHistory.find(r => r.date === date);
@@ -325,28 +304,20 @@ export function DashboardClient() {
               {currentDate && <p className="text-muted-foreground mt-2 text-sm">Today is {currentDate}</p>}
             </div>
              <div className="flex items-center gap-2">
-                {isGuest ? (
-                     <Button size="lg" asChild>
-                        <a href="/login">Login to Sync</a>
+                <div className="hidden md:block p-0.5 rounded-md bg-ai-gradient">
+                    <Button
+                        size="lg"
+                        className="bg-background text-foreground hover:bg-accent/10 hover:text-white"
+                        onClick={() => setIsAICompanionOpen(true)}
+                    >
+                        <Sparkles className="mr-2 h-5 w-5" />
+                        AI Companion
                     </Button>
-                ) : (
-                    <>
-                        <div className="hidden md:block p-0.5 rounded-md bg-ai-gradient">
-                            <Button
-                                size="lg"
-                                className="bg-background text-foreground hover:bg-accent/10 hover:text-white"
-                                onClick={() => setIsAICompanionOpen(true)}
-                            >
-                                <Sparkles className="mr-2 h-5 w-5" />
-                                AI Companion
-                            </Button>
-                        </div>
-                      <Button size="lg" className="hidden md:flex" onClick={() => setIsAddSheetOpen(true)}>
-                          <Plus className="mr-2 h-5 w-5" />
-                          Add New Habit
-                      </Button>
-                    </>
-                )}
+                </div>
+              <Button size="lg" className="hidden md:flex" onClick={() => setIsAddSheetOpen(true)}>
+                  <Plus className="mr-2 h-5 w-5" />
+                  Add New Habit
+              </Button>
             </div>
           </div>
           
@@ -382,7 +353,7 @@ export function DashboardClient() {
           </div>
           
           {/* Floating Action Buttons for Mobile */}
-          <div className="md:hidden fixed bottom-6 right-6 z-50 flex flex-col items-center gap-4">
+          <div className="md:hidden fixed bottom-20 right-6 z-50 flex flex-col items-center gap-4">
                {!isGuest && (
                  <div className="p-0.5 rounded-full bg-ai-gradient shadow-lg">
                     <Button className="h-16 w-16 rounded-full" variant="secondary" onClick={() => setIsAICompanionOpen(true)}>
@@ -400,3 +371,5 @@ export function DashboardClient() {
       </>
   );
 }
+
+    

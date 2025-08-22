@@ -108,18 +108,18 @@ export function DashboardClient() {
   // Recalculate today's progress whenever habits change
   useEffect(() => {
     if (!isDataLoaded) return;
-
+  
     const todayDay = dayMap[getDay(today)];
     const todayDateISO = formatISO(today, { representation: 'date' });
-
+  
     const todaysHabits = habits.filter(h => 
         h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay))
     );
-
+  
     const completedCount = todaysHabits.filter(h => h.currentValue >= (h.goal ?? 1)).length;
     const totalCount = todaysHabits.length;
     const completionPercentage = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
-
+  
     const completed_habits = todaysHabits.reduce((acc, habit) => {
         acc[habit.id] = {
             name: habit.name,
@@ -128,26 +128,37 @@ export function DashboardClient() {
         };
         return acc;
     }, {} as StoredData['history'][0]['completed_habits']);
-
+  
     setDailyProgressHistory(prevHistory => {
-        const otherDays = prevHistory.filter(r => r.date !== todayDateISO);
-
-        const todayRecord: DailyProgressRecord = {
-            date: todayDateISO,
-            completed_habits,
-            completedCount,
-            totalCount,
-            completionPercentage,
-        };
-
-        // If there are no habits for today, we don't need a record for it unless it existed before
-        if (todaysHabits.length === 0 && !prevHistory.some(r => r.date === todayDateISO)) {
-            return otherDays.sort((a,b) => a.date.localeCompare(b.date));
+      const existingRecordIndex = prevHistory.findIndex(r => r.date === todayDateISO);
+  
+      const newTodayRecord: DailyProgressRecord = {
+        date: todayDateISO,
+        completed_habits,
+        completedCount,
+        totalCount,
+        completionPercentage,
+      };
+  
+      // Create a new array for the state update to ensure re-render
+      const newHistory = [...prevHistory];
+  
+      if (todaysHabits.length === 0) {
+        if (existingRecordIndex !== -1) {
+          // Remove the record if there are no habits for today
+          newHistory.splice(existingRecordIndex, 1);
         }
-        
-        return [...otherDays, todayRecord].sort((a,b) => a.date.localeCompare(b.date));
+      } else {
+        if (existingRecordIndex !== -1) {
+          newHistory[existingRecordIndex] = newTodayRecord;
+        } else {
+          newHistory.push(newTodayRecord);
+        }
+      }
+      
+      return newHistory.sort((a,b) => a.date.localeCompare(b.date));
     });
-
+  
   }, [habits, isDataLoaded]);
 
 
@@ -252,6 +263,7 @@ export function DashboardClient() {
       return (
         <>
         <DailyProgress 
+          key={completionPercentage}
           percentage={completionPercentage} 
           history={dailyProgressHistory}
           onDayClick={handleDayClick}

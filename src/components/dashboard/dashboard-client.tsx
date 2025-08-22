@@ -116,25 +116,21 @@ export function DashboardClient() {
         h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay))
     );
 
+    const completedCount = todaysHabits.filter(h => h.currentValue >= (h.goal ?? 1)).length;
+    const totalCount = todaysHabits.length;
+    const completionPercentage = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
+
+    const completed_habits = todaysHabits.reduce((acc, habit) => {
+        acc[habit.id] = {
+            name: habit.name,
+            currentValue: habit.currentValue,
+            goal: habit.goal ?? 1,
+        };
+        return acc;
+    }, {} as StoredData['history'][0]['completed_habits']);
+
     setDailyProgressHistory(prevHistory => {
         const otherDays = prevHistory.filter(r => r.date !== todayDateISO);
-
-        if (todaysHabits.length === 0) {
-            return otherDays;
-        }
-
-        const completedCount = todaysHabits.filter(h => h.currentValue >= (h.goal ?? 1)).length;
-        const totalCount = todaysHabits.length;
-        const completionPercentage = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
-
-        const completed_habits = todaysHabits.reduce((acc, habit) => {
-            acc[habit.id] = {
-                name: habit.name,
-                currentValue: habit.currentValue,
-                goal: habit.goal ?? 1,
-            };
-            return acc;
-        }, {} as StoredData['history'][0]['completed_habits']);
 
         const todayRecord: DailyProgressRecord = {
             date: todayDateISO,
@@ -144,6 +140,11 @@ export function DashboardClient() {
             completionPercentage,
         };
 
+        // If there are no habits for today, we don't need a record for it unless it existed before
+        if (todaysHabits.length === 0 && !prevHistory.some(r => r.date === todayDateISO)) {
+            return otherDays.sort((a,b) => a.date.localeCompare(b.date));
+        }
+        
         return [...otherDays, todayRecord].sort((a,b) => a.date.localeCompare(b.date));
     });
 
@@ -156,7 +157,7 @@ export function DashboardClient() {
 
     const key = isGuest ? 'habits-data-guest' : (user ? `habits-data-${user.uid}` : null);
     if (key) {
-        // We only persist the daily progress history, since it now contains today's habit status
+        // We persist both habits and history
         const data: StoredData = { habits, history: dailyProgressHistory };
         localStorage.setItem(key, JSON.stringify(data));
     }
@@ -393,5 +394,3 @@ export function DashboardClient() {
       </>
   );
 }
-
-    

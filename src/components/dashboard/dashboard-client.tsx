@@ -6,7 +6,7 @@ import { AddHabitSheet } from '@/components/dashboard/add-habit-sheet';
 import { EditHabitSheet } from '@/components/dashboard/edit-habit-sheet';
 import { HabitCard } from '@/components/dashboard/habit-card';
 import { ProgressChart } from '@/components/dashboard/progress-chart';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Plus, Sparkles, Loader2 } from 'lucide-react';
 import type { Habit, DayOfWeek, DailyProgressRecord, WeeklyProgress } from '@/lib/types';
 import { Button } from '@/components/ui/button';
@@ -19,6 +19,8 @@ import { auth, db } from '@/lib/firebase/client';
 import type { User } from 'firebase/auth';
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
+import { WeeklyAssistant } from '@/components/dashboard/weekly-assistant';
+import { Separator } from '../ui/separator';
 
 interface StoredData {
   habits: Habit[];
@@ -365,9 +367,16 @@ export function DashboardClient() {
             <Card>
               <CardHeader>
                 <CardTitle>Weekly Consistency</CardTitle>
+                <CardDescription>Number of habits completed each day this week.</CardDescription>
               </CardHeader>
               <CardContent>
                 <ProgressChart data={weeklyChartData} />
+                {!isGuest && (
+                  <>
+                    <Separator className="my-6" />
+                    <WeeklyAssistant habits={habits} history={dailyProgressHistory} />
+                  </>
+                )}
               </CardContent>
             </Card>
           </div>

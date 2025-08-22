@@ -327,10 +327,10 @@ export function DashboardClient() {
                     </Button>
                 ) : (
                     <>
-                        <div className="hidden md:flex p-0.5 rounded-md bg-ai-gradient">
+                        <div className="hidden md:flex relative p-px rounded-md bg-ai-gradient">
                            <Button
                               size="lg"
-                              className="bg-background text-foreground hover:bg-accent/10 hover:text-white"
+                              className="bg-background text-foreground hover:bg-accent/10"
                               onClick={() => setIsAICompanionOpen(true)}
                            >
                               <Sparkles className="mr-2 h-5 w-5" />
@@ -389,5 +389,3 @@ export function DashboardClient() {
       </>
   );
 }
-
-    

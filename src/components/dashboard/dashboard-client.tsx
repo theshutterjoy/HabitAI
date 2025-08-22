@@ -27,12 +27,30 @@ interface StoredData {
 
 const today = startOfDay(new Date());
 
+const defaultUserData: StoredData = {
+  habits: [],
+  history: [],
+};
+
+const loadDataFromLocalStorage = (key: string): StoredData => {
+  const data = localStorage.getItem(key);
+  if (data) {
+    try {
+      return JSON.parse(data);
+    } catch (error) {
+      console.error("Failed to parse data from localStorage", error);
+      return defaultUserData;
+    }
+  }
+  return defaultUserData;
+};
+
+
 export function DashboardClient() {
   const [user, setUser] = useState<User | null>(null);
   const [isGuest, setIsGuest] = useState(false);
   const [userName, setUserName] = useState('there');
-  const [loadingAuth, setLoadingAuth] = useState(true);
-  const [isDataLoaded, setIsDataLoaded] = useState(false);
+  const [loading, setLoading] = useState(true);
   
   const [habits, setHabits] = useState<Habit[]>([]);
   const [dailyProgressHistory, setDailyProgressHistory] = useState<DailyProgressRecord[]>([]);
@@ -47,71 +65,61 @@ export function DashboardClient() {
     setCurrentDate(format(new Date(), 'MMM d, yyyy'));
   }, []);
   
-  // Handle Auth State Change
+  // Handle Auth State Change, Profile Fetching, and Data Loading
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      setLoadingAuth(true);
-      setIsDataLoaded(false); // Reset data loaded flag on auth change
+      setLoading(true);
       if (user) {
+        // User is logged in
         setUser(user);
         setIsGuest(false);
+        
         const userDocRef = doc(db, 'users', user.uid);
         const profileSnap = await getDoc(userDocRef);
-        if (profileSnap.exists()) {
-          setUserName(profileSnap.data().firstName || 'there');
-        } else {
-          setUserName('there');
+        setUserName(profileSnap.exists() ? profileSnap.data().firstName || 'there' : 'there');
+        
+        // Load user data
+        const userKey = `habits-data-${user.uid}`;
+        let userData = loadDataFromLocalStorage(userKey);
+
+        // Check for and migrate guest data
+        const guestDataString = localStorage.getItem('habits-data-guest');
+        if (guestDataString) {
+          const guestData = loadDataFromLocalStorage('habits-data-guest');
+          // A simple merge: guest habits are added to user habits if they don't already exist.
+          const mergedHabits = [...userData.habits];
+          guestData.habits.forEach(guestHabit => {
+            if (!mergedHabits.some(userHabit => userHabit.name === guestHabit.name)) {
+              mergedHabits.push(guestHabit);
+            }
+          });
+          userData.habits = mergedHabits;
+          localStorage.removeItem('habits-data-guest');
         }
+        
+        setHabits(userData.habits);
+        setDailyProgressHistory(userData.history);
+
       } else {
+        // User is logged out (Guest)
         setUser(null);
         setIsGuest(true);
         setUserName('Guest');
+        
+        // Load guest data
+        const guestData = loadDataFromLocalStorage('habits-data-guest');
+        setHabits(guestData.habits);
+        setDailyProgressHistory(guestData.history);
       }
-      setLoadingAuth(false);
+      setLoading(false);
     });
     return () => unsubscribe();
   }, []);
 
-  // Handle Data Loading and Migration from localStorage
-   useEffect(() => {
-    if (loadingAuth) return; // Wait until auth state is determined
-
-    let key = isGuest ? 'habits-data-guest' : (user ? `habits-data-${user.uid}` : null);
-    if (!key) return; // Don't do anything if no key is available
-
-    // Migrate guest data if it exists and we're newly logged in
-    if (user && !isGuest) {
-        const guestData = localStorage.getItem('habits-data-guest');
-        if (guestData) {
-          localStorage.setItem(key, guestData);
-          localStorage.removeItem('habits-data-guest');
-        }
-    }
-      
-    const userData = localStorage.getItem(key);
-    if (userData) {
-      try {
-        const { habits: storedHabits, history: storedHistory }: StoredData = JSON.parse(userData);
-        setHabits(storedHabits || []);
-        setDailyProgressHistory(storedHistory || []);
-      } catch (error) {
-        console.error("Failed to parse user data from localStorage", error);
-        setHabits([]);
-        setDailyProgressHistory([]);
-      }
-    } else {
-      // No data found, start fresh
-      setHabits([]);
-      setDailyProgressHistory([]);
-    }
-    setIsDataLoaded(true); // Mark data as loaded
-  }, [user, isGuest, loadingAuth]);
-
 
   // Recalculate and update today's progress record when habits change
   useEffect(() => {
-    // This effect should only run after initial data has been loaded.
-    if (!isDataLoaded) return;
+    if (loading) return; // Don't run this effect while initial data is loading
 
     const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
     const todayDay = dayMap[getDay(today)];
@@ -119,55 +127,50 @@ export function DashboardClient() {
 
     const todaysHabits = habits.filter(h => h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay)));
     
-    const existingRecord = dailyProgressHistory.find(r => r.date === todayDateISO);
-
-    if (todaysHabits.length === 0) {
-      if (existingRecord) {
-        setDailyProgressHistory(prev => prev.filter(r => r.date !== todayDateISO));
-      }
-      return;
-    }
-
-    const completedCount = todaysHabits.filter(h => h.currentValue >= (h.goal ?? 1)).length;
-    const totalCount = todaysHabits.length;
-    const completionPercentage = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
-    
-    const completed_habits = todaysHabits.reduce((acc, habit) => {
-        acc[habit.id] = {
-            name: habit.name,
-            currentValue: habit.currentValue,
-            goal: habit.goal ?? 1,
-        };
-        return acc;
-    }, {} as StoredData['history'][0]['completed_habits']);
-
-    const todayRecord: DailyProgressRecord = {
-        date: todayDateISO,
-        completed_habits,
-        completedCount,
-        totalCount,
-        completionPercentage,
-    };
-    
-    if (!existingRecord || JSON.stringify(existingRecord) !== JSON.stringify(todayRecord)) {
-      setDailyProgressHistory(prevHistory => {
+    setDailyProgressHistory(prevHistory => {
         const otherDays = prevHistory.filter(r => r.date !== todayDateISO);
+
+        if (todaysHabits.length === 0) {
+            return otherDays; // Return history without today's record if no habits are scheduled
+        }
+
+        const completedCount = todaysHabits.filter(h => h.currentValue >= (h.goal ?? 1)).length;
+        const totalCount = todaysHabits.length;
+        const completionPercentage = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
+        
+        const completed_habits = todaysHabits.reduce((acc, habit) => {
+            acc[habit.id] = {
+                name: habit.name,
+                currentValue: habit.currentValue,
+                goal: habit.goal ?? 1,
+            };
+            return acc;
+        }, {} as StoredData['history'][0]['completed_habits']);
+
+        const todayRecord: DailyProgressRecord = {
+            date: todayDateISO,
+            completed_habits,
+            completedCount,
+            totalCount,
+            completionPercentage,
+        };
+        
         return [...otherDays, todayRecord];
-      });
-    }
-  }, [habits, isDataLoaded, dailyProgressHistory]);
+    });
+
+  }, [habits, loading]);
 
 
   // Persist data to localStorage whenever it changes
   useEffect(() => {
-    if (loadingAuth || !isDataLoaded) return;
+    if (loading) return; // Don't save data while it's still loading
 
     const key = isGuest ? 'habits-data-guest' : (user ? `habits-data-${user.uid}` : null);
     if (key) {
         const data: StoredData = { habits, history: dailyProgressHistory };
         localStorage.setItem(key, JSON.stringify(data));
     }
-  }, [habits, dailyProgressHistory, user, isGuest, loadingAuth, isDataLoaded]);
+  }, [habits, dailyProgressHistory, user, isGuest, loading]);
 
   const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
   const todayDay = dayMap[getDay(today)];
@@ -294,7 +297,7 @@ export function DashboardClient() {
         };
     }).reverse();
 
-  if (loadingAuth || !isDataLoaded) {
+  if (loading) {
     return (
       <div className="flex justify-center items-center h-full">
         <Loader2 className="h-8 w-8 animate-spin" />
@@ -390,3 +393,5 @@ export function DashboardClient() {
       </>
   );
 }
+
+    

@@ -19,7 +19,6 @@ import { DailyProgress } from '@/components/dashboard/daily-progress';
 import { auth, db } from '@/lib/firebase/client';
 import type { User } from 'firebase/auth';
 import { onAuthStateChanged } from 'firebase/auth';
-import { useRouter } from 'next/navigation';
 import { doc, getDoc } from 'firebase/firestore';
 
 interface StoredData {
@@ -30,7 +29,6 @@ interface StoredData {
 const today = startOfDay(new Date());
 
 export function DashboardClient() {
-  const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [isGuest, setIsGuest] = useState(false);
   const [userName, setUserName] = useState('there');
@@ -44,58 +42,69 @@ export function DashboardClient() {
   const [isAICompanionOpen, setIsAICompanionOpen] = useState(false);
   const [selectedHistoryRecord, setSelectedHistoryRecord] = useState<DailyProgressRecord | null>(null);
   
-  // Handle Auth and Data Loading
+  // Handle Auth State Change
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      setLoading(true);
-      if (user) {
-        setUser(user);
-        setIsGuest(false);
-
-        // Fetch profile
-        const userDocRef = doc(db, 'users', user.uid);
-        const profileSnap = await getDoc(userDocRef);
-        if (profileSnap.exists()) {
-            setUserName(profileSnap.data().firstName || 'there');
-        }
-
-        // Migrate guest data if it exists
-        const guestData = localStorage.getItem('habits-data-guest');
-        if (guestData) {
-            localStorage.setItem(`habits-data-${user.uid}`, guestData);
-            localStorage.removeItem('habits-data-guest');
-        }
-
-        // Load user data
-        const userData = localStorage.getItem(`habits-data-${user.uid}`);
-        if (userData) {
-            const { habits: storedHabits, history: storedHistory }: StoredData = JSON.parse(userData);
-            setHabits(storedHabits);
-            setDailyProgressHistory(storedHistory);
-        } else {
-            setHabits([]);
-            setDailyProgressHistory([]);
-        }
-
-      } else {
-        // Handle guest user
-        setUser(null);
+    setLoading(true);
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setUser(user);
+      if (!user) {
         setIsGuest(true);
         setUserName('Guest');
-        const guestData = localStorage.getItem('habits-data-guest');
-        if (guestData) {
-            const { habits: storedHabits, history: storedHistory }: StoredData = JSON.parse(guestData);
-            setHabits(storedHabits);
-            setDailyProgressHistory(storedHistory);
-        } else {
-            setHabits([]);
-            setDailyProgressHistory([]);
-        }
+      } else {
+        setIsGuest(false);
       }
       setLoading(false);
     });
     return () => unsubscribe();
   }, []);
+
+  // Handle Data Loading and Migration
+  useEffect(() => {
+    if (loading) return;
+
+    const loadUserData = async () => {
+      if (user) { // User is logged in
+        // Fetch profile
+        const userDocRef = doc(db, 'users', user.uid);
+        const profileSnap = await getDoc(userDocRef);
+        if (profileSnap.exists()) {
+          setUserName(profileSnap.data().firstName || 'there');
+        } else {
+          setUserName('there');
+        }
+
+        // Migrate guest data if it exists
+        const guestData = localStorage.getItem('habits-data-guest');
+        if (guestData) {
+          localStorage.setItem(`habits-data-${user.uid}`, guestData);
+          localStorage.removeItem('habits-data-guest');
+        }
+
+        // Load user data
+        const userData = localStorage.getItem(`habits-data-${user.uid}`);
+        if (userData) {
+          const { habits: storedHabits, history: storedHistory }: StoredData = JSON.parse(userData);
+          setHabits(storedHabits);
+          setDailyProgressHistory(storedHistory);
+        } else {
+          setHabits([]);
+          setDailyProgressHistory([]);
+        }
+      } else { // User is a guest or logged out
+        const guestData = localStorage.getItem('habits-data-guest');
+        if (guestData) {
+          const { habits: storedHabits, history: storedHistory }: StoredData = JSON.parse(guestData);
+          setHabits(storedHabits);
+          setDailyProgressHistory(storedHistory);
+        } else {
+          setHabits([]);
+          setDailyProgressHistory([]);
+        }
+      }
+    };
+
+    loadUserData();
+  }, [user, loading]);
 
 
   // Recalculate and update today's progress record when habits change
@@ -141,19 +150,22 @@ export function DashboardClient() {
     };
     
     setDailyProgressHistory(prevHistory => {
-        const existingRecord = prevHistory.find(r => r.date === todayDateISO);
+        const existingRecordIndex = prevHistory.findIndex(r => r.date === todayDateISO);
         
-        // Deep compare to prevent infinite loops
-        if (existingRecord && JSON.stringify(existingRecord) === JSON.stringify(todayRecord)) {
-            return prevHistory;
+        if (existingRecordIndex !== -1) {
+            // Deep compare to prevent infinite loops
+            if (JSON.stringify(prevHistory[existingRecordIndex]) === JSON.stringify(todayRecord)) {
+                return prevHistory;
+            }
+            const newHistory = [...prevHistory];
+            newHistory[existingRecordIndex] = todayRecord;
+            return newHistory;
+        } else {
+            return [...prevHistory, todayRecord];
         }
-
-        const newHistory = prevHistory.filter(r => r.date !== todayDateISO);
-        newHistory.push(todayRecord);
-        return newHistory;
     });
 
-  }, [habits, today]);
+  }, [habits]);
 
 
   // Persist data to localStorage whenever it changes

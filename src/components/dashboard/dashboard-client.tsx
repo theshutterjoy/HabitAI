@@ -72,7 +72,6 @@ export function DashboardClient() {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
         setLoading(true);
-        setIsDataLoaded(false);
 
         if (currentUser) {
             setUser(currentUser);
@@ -251,6 +250,7 @@ export function DashboardClient() {
       return (
         <>
         <DailyProgress 
+          key={completionPercentage}
           percentage={completionPercentage} 
           history={dailyProgressHistory}
           onDayClick={handleDayClick}
@@ -393,5 +393,3 @@ export function DashboardClient() {
       </>
   );
 }
-
-    

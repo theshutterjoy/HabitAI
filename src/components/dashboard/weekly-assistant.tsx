@@ -6,8 +6,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { generateChatResponse } from '@/ai/flows/generate-chat-response';
+import { generateSpeech } from '@/ai/flows/generate-speech';
 import type { Habit, DailyProgressRecord } from '@/lib/types';
-import { Sparkles, Send, Bot, User, Loader2 } from 'lucide-react';
+import { Sparkles, Send, Bot, User, Loader2, Mic, MicOff } from 'lucide-react';
+import { useSpeechRecognition } from '@/hooks/use-speech-recognition';
 
 interface WeeklyAssistantProps {
   habits: Habit[];
@@ -23,7 +25,27 @@ export function WeeklyAssistant({ habits, history }: WeeklyAssistantProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [audioPlayer, setAudioPlayer] = useState<HTMLAudioElement | null>(null);
+
   const scrollAreaRef = useRef<HTMLDivElement>(null);
+  
+  const {
+    isRecording,
+    startRecording,
+    stopRecording,
+    text,
+  } = useSpeechRecognition({
+    onStop: (transcribedText) => {
+        if(transcribedText) {
+            setInput(transcribedText);
+            submitQuery(transcribedText);
+        }
+    },
+  });
+
+  useEffect(() => {
+    setInput(text);
+  }, [text]);
 
   useEffect(() => {
     if (scrollAreaRef.current) {
@@ -34,11 +56,10 @@ export function WeeklyAssistant({ habits, history }: WeeklyAssistantProps) {
     }
   }, [messages]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!input.trim() || isLoading) return;
-
-    const userMessage: Message = { role: 'user', content: input };
+  const submitQuery = async (query: string) => {
+    if (!query.trim()) return;
+    
+    const userMessage: Message = { role: 'user', content: query };
     setMessages(prev => [...prev, userMessage]);
     setInput('');
     setIsLoading(true);
@@ -47,13 +68,22 @@ export function WeeklyAssistant({ habits, history }: WeeklyAssistantProps) {
       const habitData = JSON.stringify({ habits, history });
       const result = await generateChatResponse({
         habitData,
-        userQuery: input,
+        userQuery: query,
       });
       const assistantMessage: Message = {
         role: 'assistant',
         content: result.response,
       };
       setMessages(prev => [...prev, assistantMessage]);
+
+      // Generate and play speech
+      const speechResult = await generateSpeech(result.response);
+      if (speechResult.media) {
+          const audio = new Audio(speechResult.media);
+          setAudioPlayer(audio);
+          audio.play();
+      }
+
     } catch (error) {
       console.error('Error getting AI response:', error);
       const errorMessage: Message = {
@@ -66,6 +96,25 @@ export function WeeklyAssistant({ habits, history }: WeeklyAssistantProps) {
     }
   };
 
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isLoading) return;
+    submitQuery(input);
+  };
+  
+  const handleMicClick = () => {
+    if (isRecording) {
+      stopRecording();
+      if(audioPlayer) {
+        audioPlayer.pause();
+        setAudioPlayer(null);
+      }
+    } else {
+      startRecording();
+    }
+  };
+
   return (
     <div className="space-y-4">
         <div className="flex items-center gap-2">
@@ -73,7 +122,7 @@ export function WeeklyAssistant({ habits, history }: WeeklyAssistantProps) {
             <h3 className="text-lg font-semibold">AI Assistant</h3>
         </div>
         <p className="text-sm text-muted-foreground">
-            Ask about your weekly performance, get insights, or seek advice on how to improve. For example, "How can I be more consistent?"
+            Ask about your weekly performance, get insights, or seek advice on how to improve. Click the mic to use your voice.
         </p>
       
       <div className="border rounded-lg p-4 space-y-4">
@@ -128,9 +177,13 @@ export function WeeklyAssistant({ habits, history }: WeeklyAssistantProps) {
           <Input
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask your AI assistant..."
-            disabled={isLoading}
+            placeholder={isRecording ? "Listening..." : "Ask your AI assistant..."}
+            disabled={isLoading || isRecording}
           />
+          <Button type="button" size="icon" onClick={handleMicClick} variant={isRecording ? 'destructive' : 'outline'}>
+            {isRecording ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+            <span className="sr-only">{isRecording ? 'Stop listening' : 'Listen'}</span>
+          </Button>
           <Button type="submit" disabled={isLoading || !input.trim()}>
             <Send className="h-4 w-4" />
           </Button>

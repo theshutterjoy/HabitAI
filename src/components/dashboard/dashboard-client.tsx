@@ -32,7 +32,8 @@ export function DashboardClient() {
   const [user, setUser] = useState<User | null>(null);
   const [isGuest, setIsGuest] = useState(false);
   const [userName, setUserName] = useState('there');
-  const [loading, setLoading] = useState(true);
+  const [loadingAuth, setLoadingAuth] = useState(true);
+  const [isDataLoaded, setIsDataLoaded] = useState(false);
   
   const [habits, setHabits] = useState<Habit[]>([]);
   const [dailyProgressHistory, setDailyProgressHistory] = useState<DailyProgressRecord[]>([]);
@@ -45,7 +46,8 @@ export function DashboardClient() {
   // Handle Auth State Change
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      setLoading(true);
+      setLoadingAuth(true);
+      setIsDataLoaded(false); // Reset data loaded flag on auth change
       if (user) {
         setUser(user);
         setIsGuest(false);
@@ -61,73 +63,69 @@ export function DashboardClient() {
         setIsGuest(true);
         setUserName('Guest');
       }
-      setLoading(false);
+      setLoadingAuth(false);
     });
     return () => unsubscribe();
   }, []);
 
   // Handle Data Loading and Migration from localStorage
    useEffect(() => {
-    if (loading) return; // Wait until auth state is determined
+    if (loadingAuth) return; // Wait until auth state is determined
 
-    const loadUserData = () => {
-      let key = 'habits-data-guest';
-      if (user) {
-        key = `habits-data-${user.uid}`;
-        // Migrate guest data if it exists and we're newly logged in
+    let key = isGuest ? 'habits-data-guest' : (user ? `habits-data-${user.uid}` : null);
+    if (!key) return; // Don't do anything if no key is available
+
+    // Migrate guest data if it exists and we're newly logged in
+    if (user && !isGuest) {
         const guestData = localStorage.getItem('habits-data-guest');
         if (guestData) {
           localStorage.setItem(key, guestData);
           localStorage.removeItem('habits-data-guest');
         }
-      }
+    }
       
-      const userData = localStorage.getItem(key);
-      if (userData) {
-        try {
-          const { habits: storedHabits, history: storedHistory }: StoredData = JSON.parse(userData);
-          setHabits(storedHabits || []);
-          setDailyProgressHistory(storedHistory || []);
-        } catch (error) {
-          console.error("Failed to parse user data from localStorage", error);
-          setHabits([]);
-          setDailyProgressHistory([]);
-        }
-      } else {
-        // No data found, start fresh
+    const userData = localStorage.getItem(key);
+    if (userData) {
+      try {
+        const { habits: storedHabits, history: storedHistory }: StoredData = JSON.parse(userData);
+        setHabits(storedHabits || []);
+        setDailyProgressHistory(storedHistory || []);
+      } catch (error) {
+        console.error("Failed to parse user data from localStorage", error);
         setHabits([]);
         setDailyProgressHistory([]);
       }
-    };
-
-    loadUserData();
-  }, [user, loading]);
+    } else {
+      // No data found, start fresh
+      setHabits([]);
+      setDailyProgressHistory([]);
+    }
+    setIsDataLoaded(true); // Mark data as loaded
+  }, [user, isGuest, loadingAuth]);
 
 
   // Recalculate and update today's progress record when habits change
   useEffect(() => {
+    // This effect should only run after initial data has been loaded.
+    if (!isDataLoaded) return;
+
     const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
     const todayDay = dayMap[getDay(today)];
     const todayDateISO = formatISO(today, { representation: 'date' });
 
-    // Filter habits relevant for today to determine if a progress record is needed
     const todaysHabits = habits.filter(h => h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay)));
-
-    // Find the existing record for today
     const existingRecord = dailyProgressHistory.find(r => r.date === todayDateISO);
 
-    // If there are no habits for today, remove any existing record
     if (todaysHabits.length === 0) {
       if (existingRecord) {
         setDailyProgressHistory(prev => prev.filter(r => r.date !== todayDateISO));
       }
-      return; // Early exit, no calculations needed
+      return;
     }
 
-    // Calculate new progress
     const completedCount = todaysHabits.filter(h => h.currentValue >= (h.goal ?? 1)).length;
     const totalCount = todaysHabits.length;
-    const completionPercentage = (completedCount / totalCount) * 100;
+    const completionPercentage = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
     
     const completed_habits = todaysHabits.reduce((acc, habit) => {
         if (habit.currentValue > 0) {
@@ -148,26 +146,25 @@ export function DashboardClient() {
         completionPercentage,
     };
     
-    // Update state only if there's a meaningful change to prevent loops
     if (!existingRecord || JSON.stringify(existingRecord) !== JSON.stringify(todayRecord)) {
       setDailyProgressHistory(prevHistory => {
         const otherDays = prevHistory.filter(r => r.date !== todayDateISO);
         return [...otherDays, todayRecord];
       });
     }
-  }, [habits, dailyProgressHistory]);
+  }, [habits, isDataLoaded, dailyProgressHistory]);
 
 
   // Persist data to localStorage whenever it changes
   useEffect(() => {
-    if (loading) return; // Don't save during initial auth load
+    if (loadingAuth || !isDataLoaded) return;
 
     const key = isGuest ? 'habits-data-guest' : (user ? `habits-data-${user.uid}` : null);
     if (key) {
         const data: StoredData = { habits, history: dailyProgressHistory };
         localStorage.setItem(key, JSON.stringify(data));
     }
-  }, [habits, dailyProgressHistory, user, isGuest, loading]);
+  }, [habits, dailyProgressHistory, user, isGuest, loadingAuth, isDataLoaded]);
 
   const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
   const todayDay = dayMap[getDay(today)];
@@ -294,7 +291,7 @@ export function DashboardClient() {
         };
     }).reverse();
 
-  if (loading) {
+  if (loadingAuth || !isDataLoaded) {
     return (
       <div className="flex justify-center items-center h-full">
         <Loader2 className="h-8 w-8 animate-spin" />
@@ -392,3 +389,5 @@ export function DashboardClient() {
       </>
   );
 }
+
+    

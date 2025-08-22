@@ -18,7 +18,7 @@ import { DailyProgress } from '@/components/dashboard/daily-progress';
 import { auth, db } from '@/lib/firebase/client';
 import type { User } from 'firebase/auth';
 import { onAuthStateChanged } from 'firebase/auth';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc } from 'firebase/firestore';
 import { WeeklyAssistant } from '@/components/dashboard/weekly-assistant';
 import { Separator } from '../ui/separator';
 import { useRouter } from 'next/navigation';
@@ -47,17 +47,14 @@ export function DashboardClient() {
   const [selectedHistoryRecord, setSelectedHistoryRecord] = useState<DailyProgressRecord | null>(null);
   const [currentDate, setCurrentDate] = useState('');
   
-  const isSavingRef = useRef(false);
-
   useEffect(() => {
     setCurrentDate(format(new Date(), 'MMM d, yyyy'));
   }, []);
 
-  const getFirestoreData = useCallback(async (userId: string) => {
-    const userDocRef = doc(db, 'users', userId, 'data', 'habits');
-    const docSnap = await getDoc(userDocRef);
-    if (docSnap.exists()) {
-      const data = docSnap.data() as StoredData;
+  const loadLocalData = useCallback((userId: string) => {
+    const storedData = localStorage.getItem(`habits_${userId}`);
+    if (storedData) {
+      const data: StoredData = JSON.parse(storedData);
       setHabits(data.habits || []);
       setDailyProgressHistory(data.history || []);
     } else {
@@ -66,17 +63,8 @@ export function DashboardClient() {
     }
   }, []);
 
-  const saveFirestoreData = useCallback(async (userId: string, data: StoredData) => {
-      if (isSavingRef.current) return;
-      isSavingRef.current = true;
-      try {
-        const userDocRef = doc(db, 'users', userId, 'data', 'habits');
-        await setDoc(userDocRef, data, { merge: true });
-      } catch (error) {
-        console.error("Error saving data to Firestore:", error);
-      } finally {
-        isSavingRef.current = false;
-      }
+  const saveLocalData = useCallback((userId: string, data: StoredData) => {
+    localStorage.setItem(`habits_${userId}`, JSON.stringify(data));
   }, []);
   
   useEffect(() => {
@@ -88,7 +76,7 @@ export function DashboardClient() {
         const profileDocRef = doc(db, 'users', currentUser.uid);
         const profileSnap = await getDoc(profileDocRef);
         setUserName(profileSnap.exists() ? profileSnap.data().firstName || 'there' : 'there');
-        await getFirestoreData(currentUser.uid);
+        loadLocalData(currentUser.uid);
       } else {
         router.push('/login');
       }
@@ -96,29 +84,13 @@ export function DashboardClient() {
     });
 
     return () => unsubscribe();
-  }, [getFirestoreData, router]);
+  }, [loadLocalData, router]);
 
-  // Debounced save effect
   useEffect(() => {
-    if (loading || !user) return; // Don't save on initial load
-
-    const handler = setTimeout(() => {
-      saveFirestoreData(user.uid, { habits, history: dailyProgressHistory });
-    }, 2000); // Save 2 seconds after the last change
-
-    return () => {
-      clearTimeout(handler);
-    };
-  }, [habits, dailyProgressHistory, user, saveFirestoreData, loading]);
-
-  // Save on unmount (navigation/logout)
-  useEffect(() => {
-    return () => {
-      if (user) {
-        saveFirestoreData(user.uid, { habits, history: dailyProgressHistory });
-      }
-    };
-  }, [user, habits, dailyProgressHistory, saveFirestoreData]);
+    if (user) {
+      saveLocalData(user.uid, { habits, history: dailyProgressHistory });
+    }
+  }, [habits, dailyProgressHistory, user, saveLocalData]);
 
 
   const todayDay = dayMap[getDay(today)];
@@ -394,3 +366,5 @@ export function DashboardClient() {
       </>
   );
 }
+
+    

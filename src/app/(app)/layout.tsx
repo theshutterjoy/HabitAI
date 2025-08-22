@@ -10,32 +10,25 @@ import { useEffect } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth } from '@/lib/firebase/client';
 import { Loader2 } from 'lucide-react';
-import { usePathname } from 'next/navigation';
 import BottomNavbar from '@/components/layout/bottom-navbar';
 import { useIsMobile } from '@/hooks/use-mobile';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const pathname = usePathname();
   const [loading, setLoading] = React.useState(true);
   const isMobile = useIsMobile();
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (!user) {
-        // Allow access to the dashboard for guest users
-        if (pathname === '/dashboard') {
-          setLoading(false);
-        } else {
-          router.push('/login');
-        }
+        router.push('/login');
       } else {
         setLoading(false);
       }
     });
 
     return () => unsubscribe();
-  }, [router, pathname]);
+  }, [router]);
 
   if (loading) {
     return (
@@ -60,3 +53,5 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     </SidebarProvider>
   );
 }
+
+    

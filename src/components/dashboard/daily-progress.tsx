@@ -23,7 +23,7 @@ const StreakGrid = ({ history, onDayClick }: { history: DailyProgressRecord[], o
   
   const historyMap = new Map(history.map(record => [
       formatISO(parseISO(record.date), { representation: 'date' }), 
-      record.completion_percentage
+      record.completionPercentage
   ]));
 
   return (
@@ -32,7 +32,7 @@ const StreakGrid = ({ history, onDayClick }: { history: DailyProgressRecord[], o
         const dateString = formatISO(day, { representation: 'date' });
         const completionPercentage = historyMap.get(dateString);
         
-        let dotClass = 'bg-muted/50'; // Empty state
+        let dotClass = 'bg-muted/50'; // Default: Empty state
         if (completionPercentage !== undefined) {
           if (completionPercentage >= 100) {
             dotClass = 'bg-primary'; // Full completion

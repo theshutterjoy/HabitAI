@@ -145,6 +145,7 @@ export function DashboardClient() {
   };
 
   const toggleHabitCompletion = (habitId: string, isComplete: boolean) => {
+    // 1. Create the new habits array with the updated completion status.
     const newHabits = habits.map(h => {
         if (h.id === habitId) {
             return { ...h, currentValue: isComplete ? (h.goal ?? 1) : 0 };
@@ -153,9 +154,9 @@ export function DashboardClient() {
     });
     setHabits(newHabits);
 
-    // --- Direct Progress Calculation ---
-    const todayDay = dayMap[getDay(today)];
+    // 2. Calculate today's progress based on this *new* habits array.
     const todayDateISO = formatISO(today, { representation: 'date' });
+    const todayDay = dayMap[getDay(today)];
     const todaysHabitsForCalc = newHabits.filter(h => 
         h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay))
     );
@@ -172,8 +173,10 @@ export function DashboardClient() {
         return acc;
     }, {} as StoredData['history'][0]['completed_habits']);
 
+    // 3. Update the daily progress history immutably.
     setDailyProgressHistory(prevHistory => {
         const existingRecordIndex = prevHistory.findIndex(r => r.date === todayDateISO);
+        
         const newTodayRecord: DailyProgressRecord = {
             date: todayDateISO,
             completed_habits,
@@ -182,23 +185,21 @@ export function DashboardClient() {
             completionPercentage: newCompletionPercentage,
         };
 
-        // Create a new array to ensure React detects the change
+        // Create a new array to guarantee React detects the change.
         const newHistory = [...prevHistory];
-        
-        if (todaysHabitsForCalc.length === 0) {
-            if (existingRecordIndex !== -1) {
-                newHistory.splice(existingRecordIndex, 1);
-            }
+
+        if (existingRecordIndex !== -1) {
+            // Replace the old record with the new one.
+            newHistory[existingRecordIndex] = newTodayRecord;
         } else {
-            if (existingRecordIndex !== -1) {
-                newHistory[existingRecordIndex] = newTodayRecord;
-            } else {
-                newHistory.push(newTodayRecord);
-            }
+            // Add the new record.
+            newHistory.push(newTodayRecord);
         }
+        
         return newHistory.sort((a, b) => a.date.localeCompare(b.date));
     });
   };
+
 
   const handleDayClick = (date: string) => {
     const record = dailyProgressHistory.find(r => r.date === date);

@@ -87,10 +87,12 @@ export function DashboardClient() {
   }, [loadLocalData, router]);
 
   useEffect(() => {
-    if (user) {
+    // Only save data if a user is logged in and data has been loaded.
+    // This prevents overwriting data with an empty state on logout.
+    if (user && !loading) {
       saveLocalData(user.uid, { habits, history: dailyProgressHistory });
     }
-  }, [habits, dailyProgressHistory, user, saveLocalData]);
+  }, [habits, dailyProgressHistory, user, loading, saveLocalData]);
 
 
   const todayDay = dayMap[getDay(today)];
@@ -366,5 +368,3 @@ export function DashboardClient() {
       </>
   );
 }
-
-    

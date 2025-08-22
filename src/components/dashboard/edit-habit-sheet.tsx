@@ -214,7 +214,7 @@ export function EditHabitSheet({
               </Select>
             </div>
           </div>
-          <SheetFooter className="justify-between">
+          <SheetFooter className="justify-between sm:justify-between gap-2">
             <Button 
                 type="button" 
                 variant="destructive" 

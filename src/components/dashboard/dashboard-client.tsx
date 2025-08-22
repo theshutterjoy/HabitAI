@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { AddHabitSheet } from '@/components/dashboard/add-habit-sheet';
 import { EditHabitSheet } from '@/components/dashboard/edit-habit-sheet';
 import { HabitCard } from '@/components/dashboard/habit-card';
@@ -18,9 +18,10 @@ import { DailyProgress } from '@/components/dashboard/daily-progress';
 import { auth, db } from '@/lib/firebase/client';
 import type { User } from 'firebase/auth';
 import { onAuthStateChanged } from 'firebase/auth';
-import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { WeeklyAssistant } from '@/components/dashboard/weekly-assistant';
 import { Separator } from '../ui/separator';
+import { useRouter } from 'next/navigation';
 
 interface StoredData {
   habits: Habit[];
@@ -31,6 +32,7 @@ const today = startOfDay(new Date());
 const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
 export function DashboardClient() {
+  const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [isGuest, setIsGuest] = useState(false);
   const [userName, setUserName] = useState('there');
@@ -44,6 +46,9 @@ export function DashboardClient() {
   const [isAICompanionOpen, setIsAICompanionOpen] = useState(false);
   const [selectedHistoryRecord, setSelectedHistoryRecord] = useState<DailyProgressRecord | null>(null);
   const [currentDate, setCurrentDate] = useState('');
+
+  // Ref to hold the latest state for the beforeunload event
+  const latestDataRef = useRef<StoredData>();
 
   useEffect(() => {
     setCurrentDate(format(new Date(), 'MMM d, yyyy'));
@@ -88,15 +93,30 @@ export function DashboardClient() {
     });
 
     return () => unsubscribe();
-  }, [getFirestoreData]);
+  }, [getFirestoreData, router]);
 
-
+  // Update the ref whenever habits or history change
   useEffect(() => {
-    if (!loading && user) {
-        const dataToSave: StoredData = { habits, history: dailyProgressHistory };
-        saveFirestoreData(user.uid, dataToSave);
-    }
-  }, [habits, dailyProgressHistory, user, loading, saveFirestoreData]);
+    latestDataRef.current = { habits, history: dailyProgressHistory };
+  }, [habits, dailyProgressHistory]);
+
+  // Save data to Firestore when the user leaves the page
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      if (user && latestDataRef.current) {
+        saveFirestoreData(user.uid, latestDataRef.current);
+      }
+    };
+  
+    window.addEventListener('beforeunload', handleBeforeUnload);
+  
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      // Final save when component unmounts (e.g., navigating away in-app)
+      handleBeforeUnload(); 
+    };
+  }, [user, saveFirestoreData]);
+
 
   const todayDay = dayMap[getDay(today)];
   const todaysHabits = habits.filter(h => h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay)));
@@ -371,5 +391,3 @@ export function DashboardClient() {
       </>
   );
 }
-
-    

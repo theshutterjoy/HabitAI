@@ -30,14 +30,14 @@ const StreakGrid = ({ history, onDayClick }: { history: DailyProgressRecord[], o
     <div className="grid grid-cols-12 grid-rows-7 gap-1.5 overflow-x-auto md:overflow-visible">
       {days.map((day) => {
         const dateString = formatISO(day, { representation: 'date' });
-        const completion = historyMap.get(dateString);
+        const completionPercentage = historyMap.get(dateString);
         
-        let dotClass = 'bg-muted/50'; // Empty
-        if (completion !== undefined) {
-          if (completion >= 100) {
-            dotClass = 'bg-primary'; // Full
-          } else if (completion > 0) {
-            dotClass = 'bg-primary/50'; // Half
+        let dotClass = 'bg-muted/50'; // Empty state
+        if (completionPercentage !== undefined) {
+          if (completionPercentage >= 100) {
+            dotClass = 'bg-primary'; // Full completion
+          } else if (completionPercentage > 0) {
+            dotClass = 'bg-primary/50'; // Partial completion
           }
         }
         

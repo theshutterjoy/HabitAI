@@ -98,13 +98,13 @@ export function HabitCard({ habit, onToggleComplete, onEdit, isTodayView = false
         <div className="flex justify-between items-end text-sm text-muted-foreground h-5 mt-2">
           <div className="flex-1">
             {isWeekly && habit.daysOfWeek && habit.daysOfWeek.length > 0 && (
-              <p className="text-xs">
+              <p className="text-xs truncate" title={formatDays(habit.daysOfWeek)}>
                 {formatDays(habit.daysOfWeek)}
               </p>
             )}
           </div>
           {isTodayView && isComplete && (
-            <div className="flex items-center gap-1 text-accent">
+            <div className="flex items-center gap-1 text-accent flex-shrink-0 ml-2">
               <CheckCircle2 className="h-4 w-4" />
               <span className="text-xs">Completed</span>
             </div>

@@ -119,7 +119,7 @@ export function WeeklyAssistant({ habits, history }: WeeklyAssistantProps) {
     <div className="space-y-4">
         <div className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-primary" />
-            <h3 className="text-lg font-semibold">AI Assistant</h3>
+            <h3 className="text-lg font-semibold">Chat with HabitAI</h3>
         </div>
         <p className="text-sm text-muted-foreground">
             Ask about your weekly performance, get insights, or seek advice on how to improve. Click the mic to use your voice.

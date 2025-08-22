@@ -1,6 +1,6 @@
 
 'use client';
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 
 interface SpeechRecognitionOptions {
     onStop?: (text: string) => void;
@@ -11,10 +11,15 @@ export function useSpeechRecognition({ onStop }: SpeechRecognitionOptions = {}) 
   const [text, setText] = useState('');
   const recognitionRef = useRef<SpeechRecognition | null>(null);
 
+  const handleStop = useCallback(() => {
+    if (onStop) {
+      onStop(text);
+    }
+  }, [onStop, text]);
+
   useEffect(() => {
-    // Check if the browser supports the Web Speech API
-    if (typeof window !== 'undefined' && ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window)) {
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (typeof window !== 'undefined' && ('webkitSpeechRecognition' in window)) {
+      const SpeechRecognition = window.webkitSpeechRecognition;
       const recognition = new SpeechRecognition();
       recognition.continuous = true;
       recognition.interimResults = true;
@@ -35,9 +40,6 @@ export function useSpeechRecognition({ onStop }: SpeechRecognitionOptions = {}) 
 
       recognition.onend = () => {
         setIsRecording(false);
-        if(onStop) {
-            onStop(text);
-        }
       };
       
       recognition.onerror = (event) => {
@@ -53,7 +55,13 @@ export function useSpeechRecognition({ onStop }: SpeechRecognitionOptions = {}) 
     return () => {
       recognitionRef.current?.stop();
     };
-  }, [onStop, text]);
+  }, []);
+
+  useEffect(() => {
+    if (!isRecording && text) {
+        handleStop();
+    }
+  }, [isRecording, text, handleStop]);
 
   const startRecording = () => {
     if (recognitionRef.current && !isRecording) {

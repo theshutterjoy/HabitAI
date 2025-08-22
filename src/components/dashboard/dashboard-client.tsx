@@ -118,6 +118,7 @@ export function DashboardClient() {
     const todayDateISO = formatISO(today, { representation: 'date' });
 
     const todaysHabits = habits.filter(h => h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay)));
+    
     const existingRecord = dailyProgressHistory.find(r => r.date === todayDateISO);
 
     if (todaysHabits.length === 0) {
@@ -132,13 +133,11 @@ export function DashboardClient() {
     const completionPercentage = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
     
     const completed_habits = todaysHabits.reduce((acc, habit) => {
-        if (habit.currentValue > 0) {
-            acc[habit.id] = {
-                name: habit.name,
-                currentValue: habit.currentValue,
-                goal: habit.goal ?? 1,
-            };
-        }
+        acc[habit.id] = {
+            name: habit.name,
+            currentValue: habit.currentValue,
+            goal: habit.goal ?? 1,
+        };
         return acc;
     }, {} as StoredData['history'][0]['completed_habits']);
 

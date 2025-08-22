@@ -27,6 +27,8 @@ interface StoredData {
   history: DailyProgressRecord[];
 }
 
+const today = startOfDay(new Date());
+
 export function DashboardClient() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
@@ -42,8 +44,6 @@ export function DashboardClient() {
   const [isAICompanionOpen, setIsAICompanionOpen] = useState(false);
   const [selectedHistoryRecord, setSelectedHistoryRecord] = useState<DailyProgressRecord | null>(null);
   
-  const today = startOfDay(new Date());
-
   // Handle Auth and Data Loading
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
@@ -104,8 +104,15 @@ export function DashboardClient() {
     const todayDay = dayMap[getDay(today)];
     const todaysHabits = habits.filter(h => h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay)));
 
+    const todayDateISO = formatISO(today, { representation: 'date' });
+
     if (todaysHabits.length === 0) {
-        setDailyProgressHistory(prev => prev.filter(r => r.date !== formatISO(today, { representation: 'date' })));
+        setDailyProgressHistory(prev => {
+            if (prev.some(r => r.date === todayDateISO)) {
+                return prev.filter(r => r.date !== todayDateISO)
+            }
+            return prev;
+        });
         return;
     };
 
@@ -113,7 +120,6 @@ export function DashboardClient() {
     const totalCount = todaysHabits.length;
     const completionPercentage = (completedCount / totalCount) * 100;
 
-    const todayDateISO = formatISO(today, { representation: 'date' });
     
     const completed_habits = todaysHabits.reduce((acc, habit) => {
         if (habit.currentValue > 0) {
@@ -384,5 +390,3 @@ export function DashboardClient() {
       </>
   );
 }
-
-    

@@ -10,8 +10,8 @@ import {
 } from "@/components/ui/dialog";
 import type { DailyProgressRecord } from "@/lib/types";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { CheckCircle2, XCircle } from "lucide-react";
-import { parseISO } from "date-fns";
+import { CheckCircle2, Circle } from "lucide-react";
+import { parseISO, format } from "date-fns";
 
 interface HabitHistoryDialogProps {
   record: DailyProgressRecord | null;
@@ -19,16 +19,14 @@ interface HabitHistoryDialogProps {
   isGuest: boolean;
 }
 
-function HabitHistoryItem({ habit }: { habit: any }) {
-    const isComplete = habit.completed || habit.currentValue >= (habit.goal ?? 1);
-
+function HabitHistoryItem({ name, isComplete }: { name: string, isComplete: boolean }) {
     return (
         <div className="flex items-center justify-between py-2 border-b last:border-b-0">
-            <span className="font-medium">{habit.name}</span>
+            <span className="font-medium">{name}</span>
             {isComplete ? (
                 <CheckCircle2 className="h-5 w-5 text-green-500" />
             ) : (
-                <XCircle className="h-5 w-5 text-red-500" />
+                <Circle className="h-5 w-5 text-muted-foreground" />
             )}
         </div>
     )
@@ -38,19 +36,8 @@ export function HabitHistoryDialog({ record, onOpenChange, isGuest }: HabitHisto
   const isOpen = record !== null;
 
   const getHabitsForDay = () => {
-    if (!record) return [];
-    
-    // For Supabase, completed_habits is a JSON object/array
-    const habits = record.completed_habits;
-    if (Array.isArray(habits)) {
-        return habits;
-    }
-    if (typeof habits === 'object' && habits !== null) {
-        // This case needs a more robust implementation if you store complex objects
-        // For now, we assume it's not the primary format for history.
-        return [];
-    }
-    return [];
+    if (!record?.completed_habits) return [];
+    return Object.values(record.completed_habits);
   }
 
   const habitsForSelectedDay = getHabitsForDay();
@@ -58,7 +45,9 @@ export function HabitHistoryDialog({ record, onOpenChange, isGuest }: HabitHisto
   const getDisplayDate = () => {
     if (!record) return '';
     const date = parseISO(record.date);
-    return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+    // Add time zone info to prevent date from shifting
+    const adjustedDate = new Date(date.valueOf() + date.getTimezoneOffset() * 60 * 1000);
+    return format(adjustedDate, 'MMMM d, yyyy');
   }
 
   return (
@@ -76,7 +65,11 @@ export function HabitHistoryDialog({ record, onOpenChange, isGuest }: HabitHisto
             <div className="space-y-2">
                 {habitsForSelectedDay.length > 0 ? (
                     habitsForSelectedDay.map((habit, index) => (
-                        <HabitHistoryItem key={habit.id || index} habit={habit} />
+                        <HabitHistoryItem 
+                            key={index} 
+                            name={habit.name}
+                            isComplete={habit.currentValue >= (habit.goal ?? 1)}
+                        />
                     ))
                 ) : (
                     <p className="text-muted-foreground text-center py-4">No habits were scheduled for this day.</p>
@@ -87,3 +80,5 @@ export function HabitHistoryDialog({ record, onOpenChange, isGuest }: HabitHisto
     </Dialog>
   );
 }
+
+    

@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { AddHabitSheet } from '@/components/dashboard/add-habit-sheet';
 import { EditHabitSheet } from '@/components/dashboard/edit-habit-sheet';
 import { HabitCard } from '@/components/dashboard/habit-card';
@@ -20,12 +20,17 @@ import { auth, db } from '@/lib/firebase/client';
 import type { User } from 'firebase/auth';
 import { onAuthStateChanged } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
-import { collection, query, where, getDocs, addDoc, updateDoc, deleteDoc, doc, setDoc, getDoc } from 'firebase/firestore';
+import { doc, getDoc } from 'firebase/firestore';
 
+interface StoredData {
+  habits: Habit[];
+  history: DailyProgressRecord[];
+}
 
 export function DashboardClient() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
+  const [isGuest, setIsGuest] = useState(false);
   const [userName, setUserName] = useState('there');
   const [loading, setLoading] = useState(true);
   
@@ -39,118 +44,122 @@ export function DashboardClient() {
   
   const today = startOfDay(new Date());
 
+  // Handle Auth and Data Loading
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      setLoading(true);
       if (user) {
         setUser(user);
+        setIsGuest(false);
 
-        const fetchProfileWithRetry = async (retries = 3, delay = 500) => {
-            for (let i = 0; i < retries; i++) {
-                const userDocRef = doc(db, 'users', user.uid);
-                const profileSnap = await getDoc(userDocRef);
-                if (profileSnap.exists()) {
-                    setUserName(profileSnap.data().firstName || 'there');
-                    return; // Exit if profile is found
-                }
-                // Wait before retrying
-                await new Promise(res => setTimeout(res, delay));
-            }
-        };
-        
-        // Fetch habits and progress in parallel
-        const habitsCollectionRef = collection(db, `users/${user.uid}/habits`);
-        const ninetyDaysAgo = formatISO(subDays(today, 90), { representation: 'date' });
-        const progressCollectionRef = collection(db, `users/${user.uid}/daily_progress`);
-        const progressQuery = query(progressCollectionRef, where("date", ">=", ninetyDaysAgo));
+        // Fetch profile
+        const userDocRef = doc(db, 'users', user.uid);
+        const profileSnap = await getDoc(userDocRef);
+        if (profileSnap.exists()) {
+            setUserName(profileSnap.data().firstName || 'there');
+        }
 
-        const [habitsSnap, progressSnap] = await Promise.all([
-          getDocs(habitsCollectionRef),
-          getDocs(progressQuery),
-          fetchProfileWithRetry()
-        ]);
-        
-        // Process habits
-        const initialHabits: Habit[] = habitsSnap.docs.map(doc => ({
-            id: doc.id,
-            ...doc.data(),
-        } as Habit));
+        // Migrate guest data if it exists
+        const guestData = localStorage.getItem('habits-data-guest');
+        if (guestData) {
+            localStorage.setItem(`habits-data-${user.uid}`, guestData);
+            localStorage.removeItem('habits-data-guest');
+        }
 
-        // Get today's progress to set initial values
-        const todayISO = formatISO(today, { representation: 'date' });
-        const todayProgressDocRef = doc(db, `users/${user.uid}/daily_progress`, todayISO);
-        const todayProgressSnap = await getDoc(todayProgressDocRef);
-        const completedHabitsMap = new Map(Object.entries(todayProgressSnap.data()?.completed_habits || {}));
-
-        setHabits(initialHabits.map(h => ({
-            ...h,
-            currentValue: completedHabitsMap.get(h.id) || 0
-        })));
-        
-        // Process history
-        const initialHistory: DailyProgressRecord[] = progressSnap.docs.map(doc => doc.data() as DailyProgressRecord);
-        setDailyProgressHistory(initialHistory);
+        // Load user data
+        const userData = localStorage.getItem(`habits-data-${user.uid}`);
+        if (userData) {
+            const { habits: storedHabits, history: storedHistory }: StoredData = JSON.parse(userData);
+            setHabits(storedHabits);
+            setDailyProgressHistory(storedHistory);
+        } else {
+            setHabits([]);
+            setDailyProgressHistory([]);
+        }
 
       } else {
-        router.push('/login');
+        // Handle guest user
+        setUser(null);
+        setIsGuest(true);
+        setUserName('Guest');
+        const guestData = localStorage.getItem('habits-data-guest');
+        if (guestData) {
+            const { habits: storedHabits, history: storedHistory }: StoredData = JSON.parse(guestData);
+            setHabits(storedHabits);
+            setDailyProgressHistory(storedHistory);
+        } else {
+            setHabits([]);
+            setDailyProgressHistory([]);
+        }
       }
       setLoading(false);
     });
     return () => unsubscribe();
-  }, [router, today]);
+  }, []);
 
-  // Save progress whenever habits change
+
+  // Recalculate and update today's progress record when habits change
   useEffect(() => {
-    const saveProgress = async () => {
-      if (!user) return;
-      
-      const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-      const todayDay = dayMap[getDay(today)];
-      const todaysHabits = habits.filter(h => h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay)));
-      
-      if (todaysHabits.length === 0) return;
+    const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+    const todayDay = dayMap[getDay(today)];
+    const todaysHabits = habits.filter(h => h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay)));
 
-      const completedCount = todaysHabits.filter(h => h.currentValue >= (h.goal ?? 1)).length;
-      const totalCount = todaysHabits.length;
-      const completionPercentage = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
-      
-      const todayDateISO = formatISO(today, { representation: 'date' });
-      
-      const completed_habits = habits.reduce((acc, habit) => {
+    if (todaysHabits.length === 0) {
+        setDailyProgressHistory(prev => prev.filter(r => r.date !== formatISO(today, { representation: 'date' })));
+        return;
+    };
+
+    const completedCount = todaysHabits.filter(h => h.currentValue >= (h.goal ?? 1)).length;
+    const totalCount = todaysHabits.length;
+    const completionPercentage = (completedCount / totalCount) * 100;
+
+    const todayDateISO = formatISO(today, { representation: 'date' });
+    
+    const completed_habits = todaysHabits.reduce((acc, habit) => {
         if (habit.currentValue > 0) {
-          acc[habit.id] = habit.currentValue;
+            acc[habit.id] = {
+                name: habit.name,
+                currentValue: habit.currentValue,
+                goal: habit.goal ?? 1,
+            };
         }
         return acc;
-      }, {} as {[key: string]: number});
+    }, {} as StoredData['history'][0]['completed_habits']);
 
-      const todayRecord: DailyProgressRecord = {
+    const todayRecord: DailyProgressRecord = {
         date: todayDateISO,
         completed_habits,
         completedCount,
         totalCount,
         completionPercentage,
-      };
-
-      const todayProgressDocRef = doc(db, `users/${user.uid}/daily_progress`, todayDateISO);
-      
-      try {
-        await setDoc(todayProgressDocRef, todayRecord, { merge: true });
-         // Update local history
-        setDailyProgressHistory(prevHistory => {
-            const todayIndex = prevHistory.findIndex(r => r.date === todayDateISO);
-            if (todayIndex > -1) {
-                const newHistory = [...prevHistory];
-                newHistory[todayIndex] = {...newHistory[todayIndex], ...todayRecord};
-                return newHistory;
-            }
-            return [...prevHistory, todayRecord];
-        })
-      } catch (error) {
-        console.error("Error saving progress:", error);
-      }
     };
     
-    saveProgress();
-  }, [habits, user, today]);
+    setDailyProgressHistory(prevHistory => {
+        const existingRecord = prevHistory.find(r => r.date === todayDateISO);
+        
+        // Deep compare to prevent infinite loops
+        if (existingRecord && JSON.stringify(existingRecord) === JSON.stringify(todayRecord)) {
+            return prevHistory;
+        }
+
+        const newHistory = prevHistory.filter(r => r.date !== todayDateISO);
+        newHistory.push(todayRecord);
+        return newHistory;
+    });
+
+  }, [habits, today]);
+
+
+  // Persist data to localStorage whenever it changes
+  useEffect(() => {
+    if (loading) return; // Don't save during initial load
+
+    const key = isGuest ? 'habits-data-guest' : (user ? `habits-data-${user.uid}` : null);
+    if (key) {
+        const data: StoredData = { habits, history: dailyProgressHistory };
+        localStorage.setItem(key, JSON.stringify(data));
+    }
+  }, [habits, dailyProgressHistory, user, isGuest, loading]);
 
   const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
   const todayDay = dayMap[getDay(today)];
@@ -158,46 +167,26 @@ export function DashboardClient() {
   const todaysHabits = habits.filter(h => h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay)));
   const weeklyHabits = habits.filter(h => h.frequency === 'weekly');
   
-  const completedHabitsCount = todaysHabits.filter(h => h.currentValue >= (h.goal ?? 1)).length;
-  const totalTodaysHabits = todaysHabits.length;
-  const completionPercentage = totalTodaysHabits > 0 ? (completedHabitsCount / totalTodaysHabits) * 100 : 0;
+  const todayProgress = dailyProgressHistory.find(r => r.date === formatISO(today, { representation: 'date' }));
+  const completionPercentage = todayProgress?.completionPercentage ?? 0;
 
-
-  const addHabit = async (newHabit: Omit<Habit, 'id' | 'currentValue'>) => {
-    if (!user) return;
-    try {
-        const habitsCollectionRef = collection(db, `users/${user.uid}/habits`);
-        const docRef = await addDoc(habitsCollectionRef, newHabit);
-        const newHabitFull: Habit = { ...newHabit, id: docRef.id, currentValue: 0 };
-        setHabits((prevHabits) => [...prevHabits, newHabitFull]);
-    } catch (error) {
-        console.error('Error adding habit:', error);
-    }
+  const addHabit = (newHabitData: Omit<Habit, 'id' | 'currentValue'>) => {
+    const newHabit: Habit = {
+      ...newHabitData,
+      id: new Date().toISOString() + Math.random().toString(), // Simple unique ID
+      currentValue: 0,
+    };
+    setHabits(prev => [...prev, newHabit]);
   };
 
-  const updateHabit = async (updatedHabit: Habit) => {
-    if (!user) return;
-    try {
-        const habitDocRef = doc(db, `users/${user.uid}/habits`, updatedHabit.id);
-        const { id, currentValue, ...habitData } = updatedHabit;
-        await updateDoc(habitDocRef, habitData);
-        setHabits(habits.map(h => h.id === updatedHabit.id ? updatedHabit : h));
-        setSelectedHabit(null);
-    } catch (error) {
-        console.error('Error updating habit', error);
-    }
+  const updateHabit = (updatedHabit: Habit) => {
+    setHabits(habits.map(h => h.id === updatedHabit.id ? updatedHabit : h));
+    setSelectedHabit(null);
   };
   
-  const deleteHabit = async (habitId: string) => {
-    if (!user) return;
-    try {
-        const habitDocRef = doc(db, `users/${user.uid}/habits`, habitId);
-        await deleteDoc(habitDocRef);
-        setHabits(habits.filter(h => h.id !== habitId));
-        setSelectedHabit(null);
-    } catch (error) {
-        console.error('Error deleting habit', error);
-    }
+  const deleteHabit = (habitId: string) => {
+    setHabits(habits.filter(h => h.id !== habitId));
+    setSelectedHabit(null);
   };
 
   const toggleHabitCompletion = (habitId: string, isComplete: boolean) => {
@@ -254,7 +243,7 @@ export function DashboardClient() {
           percentage={completionPercentage} 
           history={dailyProgressHistory}
           onDayClick={handleDayClick}
-          isGuest={false}
+          isGuest={isGuest}
         />
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6 mt-6">
           {habitList.map((habit) => (
@@ -317,7 +306,7 @@ export function DashboardClient() {
        <HabitHistoryDialog 
         record={selectedHistoryRecord}
         onOpenChange={(isOpen) => !isOpen && setSelectedHistoryRecord(null)}
-        isGuest={false}
+        isGuest={isGuest}
        />
         <AICompanionDialog open={isAICompanionOpen} onOpenChange={setIsAICompanionOpen} />
         <div className="grid gap-6 md:gap-8">
@@ -326,21 +315,29 @@ export function DashboardClient() {
               <h1 className="text-3xl font-bold tracking-tight">Welcome, {userName}</h1>
               <HabitTip />
             </div>
-            <div className="flex items-center gap-2">
-                 <div className="hidden md:flex p-0.5 rounded-md bg-ai-gradient">
-                   <Button
-                      size="lg"
-                      className="bg-background text-foreground hover:bg-accent/10 hover:text-white"
-                      onClick={() => setIsAICompanionOpen(true)}
-                   >
-                      <Sparkles className="mr-2 h-5 w-5" />
-                      AI Companion
-                  </Button>
-                 </div>
-              <Button size="lg" className="hidden md:flex" onClick={() => setIsAddSheetOpen(true)}>
-                  <Plus className="mr-2 h-5 w-5" />
-                  Add New Habit
-              </Button>
+             <div className="flex items-center gap-2">
+                {isGuest ? (
+                     <Button size="lg" asChild>
+                        <a href="/login">Login to Sync</a>
+                    </Button>
+                ) : (
+                    <>
+                        <div className="hidden md:flex p-0.5 rounded-md bg-ai-gradient">
+                           <Button
+                              size="lg"
+                              className="bg-background text-foreground hover:bg-accent/10 hover:text-white"
+                              onClick={() => setIsAICompanionOpen(true)}
+                           >
+                              <Sparkles className="mr-2 h-5 w-5" />
+                              AI Companion
+                          </Button>
+                         </div>
+                      <Button size="lg" className="hidden md:flex" onClick={() => setIsAddSheetOpen(true)}>
+                          <Plus className="mr-2 h-5 w-5" />
+                          Add New Habit
+                      </Button>
+                    </>
+                )}
             </div>
           </div>
           
@@ -370,12 +367,14 @@ export function DashboardClient() {
           
           {/* Floating Action Buttons for Mobile */}
           <div className="md:hidden fixed bottom-6 right-6 z-50 flex flex-col items-center gap-4">
-               <div className="p-0.5 rounded-full bg-ai-gradient shadow-lg">
-                <Button className="h-16 w-16 rounded-full" variant="secondary" onClick={() => setIsAICompanionOpen(true)}>
-                    <Sparkles className="h-8 w-8" />
-                    <span className="sr-only">AI Companion</span>
-                </Button>
-               </div>
+               {!isGuest && (
+                 <div className="p-0.5 rounded-full bg-ai-gradient shadow-lg">
+                    <Button className="h-16 w-16 rounded-full" variant="secondary" onClick={() => setIsAICompanionOpen(true)}>
+                        <Sparkles className="h-8 w-8" />
+                        <span className="sr-only">AI Companion</span>
+                    </Button>
+                </div>
+               )}
               <Button className="h-16 w-16 rounded-full shadow-lg" onClick={() => setIsAddSheetOpen(true)}>
                   <Plus className="h-8 w-8" />
                   <span className="sr-only">Add New Habit</span>
@@ -385,3 +384,5 @@ export function DashboardClient() {
       </>
   );
 }
+
+    

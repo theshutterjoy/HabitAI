@@ -31,5 +31,13 @@ export interface DailyProgressRecord {
     completionPercentage: number;
     completedCount: number;
     totalCount: number;
-    completed_habits: { [key: string]: number };
+    completed_habits: { 
+      [habitId: string]: {
+        name: string;
+        currentValue: number;
+        goal: number;
+      } 
+    };
 }
+
+    

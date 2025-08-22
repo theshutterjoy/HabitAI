@@ -46,9 +46,8 @@ export function DashboardClient() {
   const [isAICompanionOpen, setIsAICompanionOpen] = useState(false);
   const [selectedHistoryRecord, setSelectedHistoryRecord] = useState<DailyProgressRecord | null>(null);
   const [currentDate, setCurrentDate] = useState('');
-
-  // Ref to hold the latest state for the beforeunload event
-  const latestDataRef = useRef<StoredData>();
+  
+  const isSavingRef = useRef(false);
 
   useEffect(() => {
     setCurrentDate(format(new Date(), 'MMM d, yyyy'));
@@ -68,11 +67,15 @@ export function DashboardClient() {
   }, []);
 
   const saveFirestoreData = useCallback(async (userId: string, data: StoredData) => {
+      if (isSavingRef.current) return;
+      isSavingRef.current = true;
       try {
         const userDocRef = doc(db, 'users', userId, 'data', 'habits');
         await setDoc(userDocRef, data, { merge: true });
       } catch (error) {
         console.error("Error saving data to Firestore:", error);
+      } finally {
+        isSavingRef.current = false;
       }
   }, []);
   
@@ -95,27 +98,27 @@ export function DashboardClient() {
     return () => unsubscribe();
   }, [getFirestoreData, router]);
 
-  // Update the ref whenever habits or history change
+  // Debounced save effect
   useEffect(() => {
-    latestDataRef.current = { habits, history: dailyProgressHistory };
-  }, [habits, dailyProgressHistory]);
+    if (loading || !user) return; // Don't save on initial load
 
-  // Save data to Firestore when the user leaves the page
+    const handler = setTimeout(() => {
+      saveFirestoreData(user.uid, { habits, history: dailyProgressHistory });
+    }, 2000); // Save 2 seconds after the last change
+
+    return () => {
+      clearTimeout(handler);
+    };
+  }, [habits, dailyProgressHistory, user, saveFirestoreData, loading]);
+
+  // Save on unmount (navigation/logout)
   useEffect(() => {
-    const handleBeforeUnload = () => {
-      if (user && latestDataRef.current) {
-        saveFirestoreData(user.uid, latestDataRef.current);
+    return () => {
+      if (user) {
+        saveFirestoreData(user.uid, { habits, history: dailyProgressHistory });
       }
     };
-  
-    window.addEventListener('beforeunload', handleBeforeUnload);
-  
-    return () => {
-      window.removeEventListener('beforeunload', handleBeforeUnload);
-      // Final save when component unmounts (e.g., navigating away in-app)
-      handleBeforeUnload(); 
-    };
-  }, [user, saveFirestoreData]);
+  }, [user, habits, dailyProgressHistory, saveFirestoreData]);
 
 
   const todayDay = dayMap[getDay(today)];

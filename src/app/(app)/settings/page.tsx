@@ -11,17 +11,19 @@ import { useToast } from '@/hooks/use-toast';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { User, LogOut, Trash2, Loader2 } from 'lucide-react';
 import { DeleteAccountDialog } from '@/components/settings/delete-account-dialog';
-import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
-import type { User as SupabaseUser } from '@supabase/supabase-js';
+import { auth, db, storage } from '@/lib/firebase/client';
+import { onAuthStateChanged, signOut, deleteUser, type User as FirebaseUser } from 'firebase/auth';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
+
 
 export default function SettingsPage() {
-  const supabase = createClient();
   const router = useRouter();
   const { toast } = useToast();
   
   const [loading, setLoading] = useState(true);
-  const [user, setUser] = useState<SupabaseUser | null>(null);
+  const [user, setUser] = useState<FirebaseUser | null>(null);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
@@ -32,63 +34,61 @@ export default function SettingsPage() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const getProfile = useCallback(async (user: SupabaseUser) => {
+  const getProfile = useCallback(async (user: FirebaseUser) => {
     try {
       setLoading(true);
-      const { data, error } = await supabase
-        .from('profiles')
-        .select(`first_name, last_name, photo_url`)
-        .eq('id', user.id)
-        .single();
+      const userDocRef = doc(db, 'users', user.uid);
+      const userDoc = await getDoc(userDocRef);
 
-      if (error) throw error;
-
-      if (data) {
-        setFirstName(data.first_name || '');
-        setLastName(data.last_name || '');
-        setEmail(user.email || '');
-        setProfilePhoto(data.photo_url || null);
+      if (userDoc.exists()) {
+        const data = userDoc.data();
+        setFirstName(data.firstName || '');
+        setLastName(data.lastName || '');
+        setProfilePhoto(data.photoURL || null);
       }
+      setEmail(user.email || '');
+
     } catch (error) {
+      console.error(error);
       toast({ title: 'Error fetching profile', variant: 'destructive' });
     } finally {
       setLoading(false);
     }
-  }, [supabase, toast]);
+  }, [toast]);
 
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (user) {
-        setUser(user);
-        getProfile(user);
-      } else {
-        router.push('/login');
-      }
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+        if (user) {
+            setUser(user);
+            getProfile(user);
+        } else {
+            router.push('/login');
+        }
     });
-  }, [supabase, router, getProfile]);
+
+    return () => unsubscribe();
+  }, [router, getProfile]);
   
 
   const handleSaveChanges = async () => {
     if (!user) return;
     try {
       setSaving(true);
-      const { error } = await supabase.from('profiles').upsert({
-        id: user.id,
-        first_name: firstName,
-        last_name: lastName,
-        updated_at: new Date().toISOString(),
+      const userDocRef = doc(db, 'users', user.uid);
+      await updateDoc(userDocRef, {
+        firstName,
+        lastName,
       });
-
-      if (error) throw error;
 
       toast({
         title: 'Success!',
         description: 'Your profile has been updated.',
       });
-      // Trigger a storage event to update header
-       window.dispatchEvent(new Event('storage'));
+      // Trigger a custom event to update header
+       window.dispatchEvent(new Event('profileUpdated'));
     } catch (error) {
+       console.error(error);
        toast({ title: 'Error updating profile', variant: 'destructive' });
     } finally {
         setSaving(false);
@@ -102,32 +102,21 @@ export default function SettingsPage() {
 
     try {
       setUploading(true);
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${user.id}.${fileExt}`;
-      const filePath = `avatars/${fileName}`;
+      const filePath = `avatars/${user.uid}/${file.name}`;
+      const storageRef = ref(storage, filePath);
       
-      const { error: uploadError } = await supabase.storage
-        .from('avatars')
-        .upload(filePath, file, { upsert: true });
-
-      if (uploadError) throw uploadError;
-
-      const { data: { publicUrl } } = supabase.storage
-        .from('avatars')
-        .getPublicUrl(filePath);
+      await uploadBytes(storageRef, file);
+      const photoURL = await getDownloadURL(storageRef);
       
-      setProfilePhoto(publicUrl);
+      setProfilePhoto(photoURL);
 
-      const { error: dbError } = await supabase.from('profiles').upsert({
-        id: user.id,
-        photo_url: publicUrl,
-      });
-
-      if (dbError) throw dbError;
-
-       window.dispatchEvent(new Event('storage'));
+      const userDocRef = doc(db, 'users', user.uid);
+      await updateDoc(userDocRef, { photoURL });
+      
+       window.dispatchEvent(new Event('profileUpdated'));
        toast({ title: 'Photo updated!' });
     } catch (error) {
+      console.error(error);
       toast({ title: 'Error uploading photo', variant: 'destructive' });
     } finally {
       setUploading(false);
@@ -135,27 +124,28 @@ export default function SettingsPage() {
   };
   
   const handleDeletePhoto = async () => {
-    if (!user) return;
+    if (!user || !profilePhoto) return;
     try {
-        const { error } = await supabase.from('profiles').upsert({
-            id: user.id,
-            photo_url: null,
-        });
-        if (error) throw error;
+        const userDocRef = doc(db, 'users', user.uid);
+        await updateDoc(userDocRef, { photoURL: null });
+
+        const photoRef = ref(storage, profilePhoto);
+        await deleteObject(photoRef);
 
         setProfilePhoto(null);
-        window.dispatchEvent(new Event('storage'));
+        window.dispatchEvent(new Event('profileUpdated'));
         toast({
             title: 'Photo Removed',
             description: 'Your profile photo has been deleted.',
         });
     } catch (error) {
+        console.error(error);
         toast({ title: 'Error removing photo', variant: 'destructive' });
     }
   }
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    await signOut(auth);
     router.push('/login');
     toast({
       title: 'Logged Out',
@@ -164,13 +154,30 @@ export default function SettingsPage() {
   }
 
   const handleDeleteAccount = async () => {
-    // This needs a server-side function to be implemented securely
-    toast({
-      title: 'Action Required',
-      description: 'Account deletion must be handled via a secure server-side function.',
-      variant: 'destructive',
-    });
-    setIsDeleteDialogOpen(false);
+     if (!user) return;
+    try {
+      // Delete user document from Firestore
+      await deleteDoc(doc(db, 'users', user.uid));
+      // You might want to delete other user-related data here (e.g., habits)
+      
+      // Delete user from Firebase Auth
+      await deleteUser(user);
+
+      toast({
+        title: 'Account Deleted',
+        description: 'Your account has been permanently deleted.',
+      });
+      router.push('/login');
+    } catch (error: any) {
+        console.error("Account deletion error:", error);
+         toast({
+            title: 'Error Deleting Account',
+            description: error.message || 'An unexpected error occurred.',
+            variant: 'destructive',
+        });
+    } finally {
+        setIsDeleteDialogOpen(false);
+    }
   }
 
   if (loading) {

@@ -5,27 +5,35 @@ import type React from 'react';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import AppSidebar from '@/components/layout/app-sidebar';
 import Header from '@/components/layout/header';
-// import { createClient } from '@/lib/supabase/client';
-// import { useRouter } from 'next/navigation';
-// import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
+import { onAuthStateChanged } from 'firebase/auth';
+import { auth } from '@/lib/firebase/client';
+import { Loader2 } from 'lucide-react';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  // const supabase = createClient();
-  // const router = useRouter();
+  const router = useRouter();
+  const [loading, setLoading] = React.useState(true);
 
-  // useEffect(() => {
-  //   const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-  //     if (event === 'SIGNED_IN') {
-  //       // Using router.refresh() is important to re-fetch server-side props
-  //       // and ensure the new session is recognized by the server middleware.
-  //       router.refresh();
-  //     }
-  //   });
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      if (!user) {
+        router.push('/login');
+      } else {
+        setLoading(false);
+      }
+    });
 
-  //   return () => {
-  //     subscription.unsubscribe();
-  //   };
-  // }, [supabase, router]);
+    return () => unsubscribe();
+  }, [router]);
+
+  if (loading) {
+    return (
+        <div className="flex min-h-screen items-center justify-center">
+            <Loader2 className="h-8 w-8 animate-spin" />
+        </div>
+    )
+  }
 
   return (
     <SidebarProvider>

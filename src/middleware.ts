@@ -1,31 +1,7 @@
+
 import { type NextRequest, NextResponse } from 'next/server'
-import { updateSession } from '@/lib/supabase/middleware'
-// import { createClient } from '@/lib/supabase/server'
 
 export async function middleware(request: NextRequest) {
-  // update user's auth session
-  await updateSession(request)
-
-  // const supabase = createClient()
-  // const { data: { user } } = await supabase.auth.getUser()
-
-  // const { pathname } = request.nextUrl
-
-  // // Handle OAuth callback
-  // if (pathname === '/auth/callback') {
-  //   return NextResponse.next();
-  // }
-
-  // // Redirect logged-in users from auth pages to dashboard
-  // if (user && (pathname === '/login' || pathname === '/signup')) {
-  //   return NextResponse.redirect(new URL('/dashboard', request.url))
-  // }
-
-  // // Redirect non-logged-in users from protected pages to login
-  // if (!user && (pathname.startsWith('/dashboard') || pathname.startsWith('/settings'))) {
-  //   return NextResponse.redirect(new URL('/login', request.url))
-  // }
-
   return NextResponse.next()
 }
 

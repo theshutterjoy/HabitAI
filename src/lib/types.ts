@@ -1,7 +1,6 @@
+
 import type { LucideProps } from "lucide-react";
 import type { ForwardRefExoticComponent, RefAttributes } from "react";
-import type { Json } from "./supabase/database.types";
-
 
 // A bit of a hack to get the LucideIcon type.
 export type LucideIcon = ForwardRefExoticComponent<Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>>;
@@ -19,7 +18,6 @@ export interface Habit {
   currentValue: number;
   color: string;
   daysOfWeek?: DayOfWeek[];
-  user_id?: string;
 }
 
 export interface WeeklyProgress {
@@ -30,10 +28,8 @@ export interface WeeklyProgress {
 
 export interface DailyProgressRecord {
     date: string; // Stored as 'YYYY-MM-DD'
-    completion_percentage: number;
-    completed_count: number;
-    total_count: number;
-    completed_habits: Json;
-    habits?: Habit[];
-    user_id?: string;
+    completionPercentage: number;
+    completedCount: number;
+    totalCount: number;
+    completed_habits: { [key: string]: number };
 }

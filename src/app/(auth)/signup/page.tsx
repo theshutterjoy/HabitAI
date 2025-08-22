@@ -6,12 +6,15 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useState } from 'react';
-import { createClient } from '@/lib/supabase/client';
+import { useEffect, useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { useRouter } from 'next/navigation';
+import { auth, db } from '@/lib/firebase/client';
+import { createUserWithEmailAndPassword, onAuthStateChanged, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { doc, setDoc } from 'firebase/firestore';
+
 
 const GoogleIcon = () => (
   <svg className="mr-2 h-5 w-5" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -29,49 +32,76 @@ export default function SignupPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const supabase = createClient();
   const { toast } = useToast();
   const router = useRouter();
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      if (user) {
+        router.push('/dashboard');
+      }
+    });
+
+    return () => unsubscribe();
+  }, [router]);
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
 
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          first_name: firstName,
-          last_name: lastName,
-        },
-      },
-    });
+    try {
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
 
-    setLoading(false);
+      // Create a user document in Firestore
+      await setDoc(doc(db, 'users', user.uid), {
+        uid: user.uid,
+        email: user.email,
+        firstName,
+        lastName,
+        createdAt: new Date().toISOString(),
+      });
 
-    if (error) {
+      toast({
+          title: "Sign Up Successful!",
+          description: "Welcome! You are now logged in.",
+      });
+      // The onAuthStateChanged listener will handle the redirect
+    } catch (error: any) {
       toast({
         title: "Sign Up Failed",
         description: error.message,
         variant: "destructive",
       });
-    } else if (data.user) {
-        toast({
-            title: "Sign Up Successful!",
-            description: "Welcome! You are now logged in.",
-        });
-      router.push('/dashboard');
+    } finally {
+        setLoading(false);
     }
   };
 
   const handleGoogleLogin = async () => {
-    await supabase.auth.signInWithOAuth({
-      provider: 'google',
-       options: {
-        redirectTo: `${location.origin}/auth/callback`,
-      }
-    });
+    const provider = new GoogleAuthProvider();
+    try {
+        const result = await signInWithPopup(auth, provider);
+        const user = result.user;
+
+        // Create a user document in Firestore for new Google users
+        const userDocRef = doc(db, 'users', user.uid);
+        await setDoc(userDocRef, {
+            uid: user.uid,
+            email: user.email,
+            firstName: user.displayName?.split(' ')[0] || '',
+            lastName: user.displayName?.split(' ')[1] || '',
+            photoURL: user.photoURL,
+            createdAt: new Date().toISOString(),
+        }, { merge: true }); // Merge to avoid overwriting existing data if they've signed up before
+
+    } catch (error: any) {
+        toast({
+            title: "Google Sign Up Failed",
+            description: error.message,
+            variant: "destructive",
+        });
+    }
   };
 
   return (

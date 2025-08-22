@@ -16,7 +16,9 @@ import { SidebarTrigger, useSidebar } from '@/components/ui/sidebar';
 import { BrainCircuit, User } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { createClient } from '@/lib/supabase/client';
+import { auth, db } from '@/lib/firebase/client';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
 
 
 export default function Header() {
@@ -24,38 +26,38 @@ export default function Header() {
   const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
   const pathname = usePathname();
   const router = useRouter();
-  const supabase = createClient();
 
   const loadProfile = useCallback(async () => {
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = auth.currentUser;
     if (user) {
-        const { data, error } = await supabase
-        .from('profiles')
-        .select(`photo_url`)
-        .eq('id', user.id)
-        .single();
-        if (data) {
-            setProfilePhoto(data.photo_url || null);
+        const userDocRef = doc(db, 'users', user.uid);
+        const docSnap = await getDoc(userDocRef);
+        if (docSnap.exists()) {
+            setProfilePhoto(docSnap.data().photoURL || null);
         }
     }
-  }, [supabase]);
+  }, []);
   
   useEffect(() => {
-    loadProfile();
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+        if (user) {
+            loadProfile();
+        } else {
+            setProfilePhoto(null);
+        }
+    });
 
-    // Listen for changes to local storage from other tabs
-    window.addEventListener('storage', loadProfile);
+    window.addEventListener('profileUpdated', loadProfile);
     
-    // Cleanup listener on component unmount
     return () => {
-      window.removeEventListener('storage', loadProfile);
+      unsubscribe();
+      window.removeEventListener('profileUpdated', loadProfile);
     };
   }, [loadProfile]);
   
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    await signOut(auth);
     router.push('/login');
-    router.refresh();
   }
   
   return (

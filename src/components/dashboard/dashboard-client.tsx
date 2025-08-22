@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { AddHabitSheet } from '@/components/dashboard/add-habit-sheet';
 import { EditHabitSheet } from '@/components/dashboard/edit-habit-sheet';
 import { HabitCard } from '@/components/dashboard/habit-card';
@@ -11,77 +11,121 @@ import { Plus, Sparkles, Loader2 } from 'lucide-react';
 import type { Habit, DayOfWeek, DailyProgressRecord, WeeklyProgress } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { subDays, format, parseISO, startOfDay, formatISO } from 'date-fns';
+import { subDays, format, parseISO, startOfDay, formatISO, getDay } from 'date-fns';
 import { HabitHistoryDialog } from '@/components/dashboard/habit-history-dialog';
 import { HabitTip } from '@/components/dashboard/habit-tip';
 import { AICompanionDialog } from '@/components/dashboard/ai-companion-dialog';
 import { DailyProgress } from '@/components/dashboard/daily-progress';
-import { createClient } from '@/lib/supabase/client';
-import type { User } from '@supabase/supabase-js';
+import { auth, db } from '@/lib/firebase/client';
+import type { User } from 'firebase/auth';
+import { onAuthStateChanged } from 'firebase/auth';
+import { useRouter } from 'next/navigation';
+import { collection, query, where, getDocs, addDoc, updateDoc, deleteDoc, doc, setDoc, getDoc } from 'firebase/firestore';
 
-interface DashboardClientProps {
-  user: User;
-  userName: string;
-  initialHabits: Habit[];
-  initialDailyProgressHistory: DailyProgressRecord[];
-  today: string;
-}
 
-export function DashboardClient({ user, userName, initialHabits, initialDailyProgressHistory, today }: DashboardClientProps) {
-  const supabase = createClient();
-  const [isClient, setIsClient] = useState(false);
-  const [habits, setHabits] = useState<Habit[]>(initialHabits);
-  const [dailyProgressHistory, setDailyProgressHistory] = useState<DailyProgressRecord[]>(initialDailyProgressHistory);
+export function DashboardClient() {
+  const router = useRouter();
+  const [user, setUser] = useState<User | null>(null);
+  const [userName, setUserName] = useState('there');
+  const [loading, setLoading] = useState(true);
+  
+  const [habits, setHabits] = useState<Habit[]>([]);
+  const [dailyProgressHistory, setDailyProgressHistory] = useState<DailyProgressRecord[]>([]);
   
   const [selectedHabit, setSelectedHabit] = useState<Habit | null>(null);
   const [isAddSheetOpen, setIsAddSheetOpen] = useState(false);
   const [isAICompanionOpen, setIsAICompanionOpen] = useState(false);
   const [selectedHistoryRecord, setSelectedHistoryRecord] = useState<DailyProgressRecord | null>(null);
+  
+  const today = startOfDay(new Date());
 
   useEffect(() => {
-    setIsClient(true);
-  }, []);
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        setUser(user);
+        
+        // Fetch profile, habits, and progress in parallel
+        const userDocRef = doc(db, 'users', user.uid);
+        const habitsCollectionRef = collection(db, `users/${user.uid}/habits`);
+        const ninetyDaysAgo = formatISO(subDays(today, 90), { representation: 'date' });
+        const progressCollectionRef = collection(db, `users/${user.uid}/daily_progress`);
+        const progressQuery = query(progressCollectionRef, where("date", ">=", ninetyDaysAgo));
+
+        const [profileSnap, habitsSnap, progressSnap] = await Promise.all([
+          getDoc(userDocRef),
+          getDocs(habitsCollectionRef),
+          getDocs(progressQuery)
+        ]);
+        
+        // Process profile
+        if (profileSnap.exists()) {
+          setUserName(profileSnap.data().firstName || 'there');
+        }
+
+        // Process habits
+        const initialHabits: Habit[] = habitsSnap.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data(),
+        } as Habit));
+
+        // Get today's progress to set initial values
+        const todayISO = formatISO(today, { representation: 'date' });
+        const todayProgressDocRef = doc(db, `users/${user.uid}/daily_progress`, todayISO);
+        const todayProgressSnap = await getDoc(todayProgressDocRef);
+        const completedHabitsMap = new Map(Object.entries(todayProgressSnap.data()?.completed_habits || {}));
+
+        setHabits(initialHabits.map(h => ({
+            ...h,
+            currentValue: completedHabitsMap.get(h.id) || 0
+        })));
+        
+        // Process history
+        const initialHistory: DailyProgressRecord[] = progressSnap.docs.map(doc => doc.data() as DailyProgressRecord);
+        setDailyProgressHistory(initialHistory);
+
+      } else {
+        router.push('/login');
+      }
+      setLoading(false);
+    });
+    return () => unsubscribe();
+  }, [router, today]);
 
   // Save progress whenever habits change
   useEffect(() => {
-    // Only run this effect on the client
-    if (!isClient) return;
-
     const saveProgress = async () => {
+      if (!user) return;
       
       const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-      const todayDay = dayMap[new Date().getDay()];
+      const todayDay = dayMap[getDay(today)];
       const todaysHabits = habits.filter(h => h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay)));
       
       const completedCount = todaysHabits.filter(h => h.currentValue >= (h.goal ?? 1)).length;
       const totalCount = todaysHabits.length;
       const completionPercentage = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
       
-      const todayDateISO = formatISO(new Date(), { representation: 'date' });
+      const todayDateISO = formatISO(today, { representation: 'date' });
       
-      if (user) {
-        const completed_habits = habits.reduce((acc, habit) => {
-          if (habit.currentValue > 0) {
-            acc[habit.id] = habit.currentValue;
-          }
-          return acc;
-        }, {} as {[key: string]: number});
+      const completed_habits = habits.reduce((acc, habit) => {
+        if (habit.currentValue > 0) {
+          acc[habit.id] = habit.currentValue;
+        }
+        return acc;
+      }, {} as {[key: string]: number});
 
-        const todayRecord: DailyProgressRecord = {
-          user_id: user.id,
-          date: todayDateISO,
-          completed_habits,
-          completedCount,
-          totalCount,
-          completion_percentage: completionPercentage,
-        };
+      const todayRecord: DailyProgressRecord = {
+        date: todayDateISO,
+        completed_habits,
+        completedCount,
+        totalCount,
+        completionPercentage,
+      };
 
-        const { error } = await supabase.from('daily_progress').upsert(todayRecord, {
-          onConflict: 'user_id, date',
-        });
-        if (error) console.error("Error saving progress:", error);
-
-        // Update local history
+      const todayProgressDocRef = doc(db, `users/${user.uid}/daily_progress`, todayDateISO);
+      
+      try {
+        await setDoc(todayProgressDocRef, todayRecord, { merge: true });
+         // Update local history
         setDailyProgressHistory(prevHistory => {
             const todayIndex = prevHistory.findIndex(r => r.date === todayDateISO);
             if (todayIndex > -1) {
@@ -91,14 +135,18 @@ export function DashboardClient({ user, userName, initialHabits, initialDailyPro
             }
             return [...prevHistory, todayRecord];
         })
+      } catch (error) {
+        console.error("Error saving progress:", error);
       }
     };
-    saveProgress();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [habits, user, supabase, isClient]);
+    
+    if (user && habits.length > 0) {
+        saveProgress();
+    }
+  }, [habits, user, today]);
 
   const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-  const todayDay = dayMap[parseISO(today).getDay()];
+  const todayDay = dayMap[getDay(today)];
 
   const todaysHabits = habits.filter(h => h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay)));
   const weeklyHabits = habits.filter(h => h.frequency === 'weekly');
@@ -110,35 +158,39 @@ export function DashboardClient({ user, userName, initialHabits, initialDailyPro
 
   const addHabit = async (newHabit: Omit<Habit, 'id' | 'currentValue'>) => {
     if (!user) return;
-
-    const habitToInsert = { ...newHabit, user_id: user.id, days_of_week: newHabit.daysOfWeek };
-    // @ts-ignore
-    delete habitToInsert.daysOfWeek;
-
-    const { data, error } = await supabase.from('habits').insert(habitToInsert).select().single();
-    if (error) { console.error('Error adding habit:', error); return; }
-    
-    const newHabitFull: Habit = { ...data, id: data.id, currentValue: 0, daysOfWeek: data.days_of_week as DayOfWeek[] || undefined };
-    setHabits((prevHabits) => [...prevHabits, newHabitFull]);
+    try {
+        const habitsCollectionRef = collection(db, `users/${user.uid}/habits`);
+        const docRef = await addDoc(habitsCollectionRef, newHabit);
+        const newHabitFull: Habit = { ...newHabit, id: docRef.id, currentValue: 0 };
+        setHabits((prevHabits) => [...prevHabits, newHabitFull]);
+    } catch (error) {
+        console.error('Error adding habit:', error);
+    }
   };
 
   const updateHabit = async (updatedHabit: Habit) => {
-    const { id, name, goal, unit, frequency, icon, color, daysOfWeek } = updatedHabit;
-     const { error } = await supabase
-      .from('habits')
-      .update({ name, goal, unit, frequency, icon, color, days_of_week: daysOfWeek })
-      .eq('id', id);
-    
-    if (error) { console.error('Error updating habit', error); return; }
-    setHabits(habits.map(h => h.id === updatedHabit.id ? updatedHabit : h));
-    setSelectedHabit(null);
+    if (!user) return;
+    try {
+        const habitDocRef = doc(db, `users/${user.uid}/habits`, updatedHabit.id);
+        const { id, currentValue, ...habitData } = updatedHabit;
+        await updateDoc(habitDocRef, habitData);
+        setHabits(habits.map(h => h.id === updatedHabit.id ? updatedHabit : h));
+        setSelectedHabit(null);
+    } catch (error) {
+        console.error('Error updating habit', error);
+    }
   };
   
   const deleteHabit = async (habitId: string) => {
-    const { error } = await supabase.from('habits').delete().eq('id', habitId);
-    if (error) { console.error('Error deleting habit', error); return; }
-    setHabits(habits.filter(h => h.id !== habitId));
-    setSelectedHabit(null);
+    if (!user) return;
+    try {
+        const habitDocRef = doc(db, `users/${user.uid}/habits`, habitId);
+        await deleteDoc(habitDocRef);
+        setHabits(habits.filter(h => h.id !== habitId));
+        setSelectedHabit(null);
+    } catch (error) {
+        console.error('Error deleting habit', error);
+    }
   };
 
   const toggleHabitCompletion = (habitId: string, isComplete: boolean) => {
@@ -238,7 +290,7 @@ export function DashboardClient({ user, userName, initialHabits, initialDailyPro
         };
     }).reverse();
 
-  if (!isClient) {
+  if (loading) {
     return (
       <div className="flex justify-center items-center h-full">
         <Loader2 className="h-8 w-8 animate-spin" />

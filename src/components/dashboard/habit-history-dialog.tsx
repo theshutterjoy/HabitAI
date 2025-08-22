@@ -44,10 +44,9 @@ export function HabitHistoryDialog({ record, onOpenChange, isGuest }: HabitHisto
   
   const getDisplayDate = () => {
     if (!record) return '';
-    const date = parseISO(record.date);
-    // Add time zone info to prevent date from shifting
-    const adjustedDate = new Date(date.valueOf() + date.getTimezoneOffset() * 60 * 1000);
-    return format(adjustedDate, 'MMMM d, yyyy');
+    // The date string 'YYYY-MM-DD' is treated as UTC by parseISO.
+    // By formatting it directly without timezone conversion, we get the correct date.
+    return format(parseISO(record.date), 'MMMM d, yyyy');
   }
 
   return (
@@ -80,5 +79,3 @@ export function HabitHistoryDialog({ record, onOpenChange, isGuest }: HabitHisto
     </Dialog>
   );
 }
-
-    

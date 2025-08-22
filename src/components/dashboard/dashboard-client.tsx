@@ -44,27 +44,11 @@ export function DashboardClient() {
   
   // Handle Auth State Change
   useEffect(() => {
-    setLoading(true);
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setUser(user);
-      if (!user) {
-        setIsGuest(true);
-        setUserName('Guest');
-      } else {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      setLoading(true);
+      if (user) {
+        setUser(user);
         setIsGuest(false);
-      }
-      setLoading(false);
-    });
-    return () => unsubscribe();
-  }, []);
-
-  // Handle Data Loading and Migration
-  useEffect(() => {
-    if (loading) return;
-
-    const loadUserData = async () => {
-      if (user) { // User is logged in
-        // Fetch profile
         const userDocRef = doc(db, 'users', user.uid);
         const profileSnap = await getDoc(userDocRef);
         if (profileSnap.exists()) {
@@ -72,34 +56,47 @@ export function DashboardClient() {
         } else {
           setUserName('there');
         }
+      } else {
+        setUser(null);
+        setIsGuest(true);
+        setUserName('Guest');
+      }
+      setLoading(false);
+    });
+    return () => unsubscribe();
+  }, []);
 
-        // Migrate guest data if it exists
+  // Handle Data Loading and Migration from localStorage
+   useEffect(() => {
+    if (loading) return; // Wait until auth state is determined
+
+    const loadUserData = () => {
+      let key = 'habits-data-guest';
+      if (user) {
+        key = `habits-data-${user.uid}`;
+        // Migrate guest data if it exists and we're newly logged in
         const guestData = localStorage.getItem('habits-data-guest');
         if (guestData) {
-          localStorage.setItem(`habits-data-${user.uid}`, guestData);
+          localStorage.setItem(key, guestData);
           localStorage.removeItem('habits-data-guest');
         }
-
-        // Load user data
-        const userData = localStorage.getItem(`habits-data-${user.uid}`);
-        if (userData) {
+      }
+      
+      const userData = localStorage.getItem(key);
+      if (userData) {
+        try {
           const { habits: storedHabits, history: storedHistory }: StoredData = JSON.parse(userData);
-          setHabits(storedHabits);
-          setDailyProgressHistory(storedHistory);
-        } else {
+          setHabits(storedHabits || []);
+          setDailyProgressHistory(storedHistory || []);
+        } catch (error) {
+          console.error("Failed to parse user data from localStorage", error);
           setHabits([]);
           setDailyProgressHistory([]);
         }
-      } else { // User is a guest or logged out
-        const guestData = localStorage.getItem('habits-data-guest');
-        if (guestData) {
-          const { habits: storedHabits, history: storedHistory }: StoredData = JSON.parse(guestData);
-          setHabits(storedHabits);
-          setDailyProgressHistory(storedHistory);
-        } else {
-          setHabits([]);
-          setDailyProgressHistory([]);
-        }
+      } else {
+        // No data found, start fresh
+        setHabits([]);
+        setDailyProgressHistory([]);
       }
     };
 
@@ -111,24 +108,26 @@ export function DashboardClient() {
   useEffect(() => {
     const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
     const todayDay = dayMap[getDay(today)];
-    const todaysHabits = habits.filter(h => h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay)));
-
     const todayDateISO = formatISO(today, { representation: 'date' });
 
-    if (todaysHabits.length === 0) {
-        setDailyProgressHistory(prev => {
-            if (prev.some(r => r.date === todayDateISO)) {
-                return prev.filter(r => r.date !== todayDateISO)
-            }
-            return prev;
-        });
-        return;
-    };
+    // Filter habits relevant for today to determine if a progress record is needed
+    const todaysHabits = habits.filter(h => h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay)));
 
+    // Find the existing record for today
+    const existingRecord = dailyProgressHistory.find(r => r.date === todayDateISO);
+
+    // If there are no habits for today, remove any existing record
+    if (todaysHabits.length === 0) {
+      if (existingRecord) {
+        setDailyProgressHistory(prev => prev.filter(r => r.date !== todayDateISO));
+      }
+      return; // Early exit, no calculations needed
+    }
+
+    // Calculate new progress
     const completedCount = todaysHabits.filter(h => h.currentValue >= (h.goal ?? 1)).length;
     const totalCount = todaysHabits.length;
     const completionPercentage = (completedCount / totalCount) * 100;
-
     
     const completed_habits = todaysHabits.reduce((acc, habit) => {
         if (habit.currentValue > 0) {
@@ -149,28 +148,19 @@ export function DashboardClient() {
         completionPercentage,
     };
     
-    setDailyProgressHistory(prevHistory => {
-        const existingRecordIndex = prevHistory.findIndex(r => r.date === todayDateISO);
-        
-        if (existingRecordIndex !== -1) {
-            // Deep compare to prevent infinite loops
-            if (JSON.stringify(prevHistory[existingRecordIndex]) === JSON.stringify(todayRecord)) {
-                return prevHistory;
-            }
-            const newHistory = [...prevHistory];
-            newHistory[existingRecordIndex] = todayRecord;
-            return newHistory;
-        } else {
-            return [...prevHistory, todayRecord];
-        }
-    });
-
-  }, [habits]);
+    // Update state only if there's a meaningful change to prevent loops
+    if (!existingRecord || JSON.stringify(existingRecord) !== JSON.stringify(todayRecord)) {
+      setDailyProgressHistory(prevHistory => {
+        const otherDays = prevHistory.filter(r => r.date !== todayDateISO);
+        return [...otherDays, todayRecord];
+      });
+    }
+  }, [habits, dailyProgressHistory]);
 
 
   // Persist data to localStorage whenever it changes
   useEffect(() => {
-    if (loading) return; // Don't save during initial load
+    if (loading) return; // Don't save during initial auth load
 
     const key = isGuest ? 'habits-data-guest' : (user ? `habits-data-${user.uid}` : null);
     if (key) {

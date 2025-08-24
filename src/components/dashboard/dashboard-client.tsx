@@ -25,6 +25,7 @@ import { useAuth } from '@/contexts/auth-context';
 interface StoredData {
   habits: Habit[];
   history: DailyProgressRecord[];
+  lastVisitDate?: string; // YYYY-MM-DD
 }
 
 const today = startOfDay(new Date());
@@ -53,18 +54,32 @@ export function DashboardClient() {
 
   const loadLocalData = useCallback((userId: string) => {
     const storedData = localStorage.getItem(`habits_${userId}`);
+    const todayISO = formatISO(new Date(), { representation: 'date' });
+
     if (storedData) {
       const data: StoredData = JSON.parse(storedData);
-      setHabits(data.habits || []);
-      setDailyProgressHistory(data.history || []);
+      
+      if (data.lastVisitDate !== todayISO) {
+        // New day, reset habit progress
+        const resetHabits = data.habits.map(habit => ({ ...habit, currentValue: 0 }));
+        setHabits(resetHabits);
+        setDailyProgressHistory(data.history || []);
+        // Save the reset state immediately
+        saveLocalData(userId, { habits: resetHabits, history: data.history || [], lastVisitDate: todayISO });
+      } else {
+        setHabits(data.habits || []);
+        setDailyProgressHistory(data.history || []);
+      }
     } else {
       setHabits([]);
       setDailyProgressHistory([]);
     }
   }, []);
 
-  const saveLocalData = useCallback((userId: string, data: StoredData) => {
-    localStorage.setItem(`habits_${userId}`, JSON.stringify(data));
+  const saveLocalData = useCallback((userId: string, data: Omit<StoredData, 'lastVisitDate'>) => {
+     const todayISO = formatISO(new Date(), { representation: 'date' });
+     const dataToStore: StoredData = { ...data, lastVisitDate: todayISO };
+     localStorage.setItem(`habits_${userId}`, JSON.stringify(dataToStore));
   }, []);
   
   useEffect(() => {
@@ -74,6 +89,7 @@ export function DashboardClient() {
             const profileSnap = await getDoc(profileDocRef);
             setUserName(profileSnap.exists() ? profileSnap.data().firstName || 'there' : 'there');
             loadLocalData(user.uid);
+            hasLoaded.current = true;
         }
         setLoading(false);
     }
@@ -82,10 +98,10 @@ export function DashboardClient() {
 
 
   useEffect(() => {
-    if (user && !loading) {
+    if (user && hasLoaded.current) {
       saveLocalData(user.uid, { habits, history: dailyProgressHistory });
     }
-  }, [habits, dailyProgressHistory, user, loading, saveLocalData]);
+  }, [habits, dailyProgressHistory, user, saveLocalData]);
 
 
   const todayDay = dayMap[getDay(today)];

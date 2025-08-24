@@ -9,16 +9,20 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { AIInsights } from './ai-insights';
+import type { Habit, DailyProgressRecord } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 interface AICompanionDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  habits: Habit[];
+  history: DailyProgressRecord[];
 }
 
-export function AICompanionDialog({ open, onOpenChange }: AICompanionDialogProps) {
+export function AICompanionDialog({ open, onOpenChange, habits, history }: AICompanionDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className={cn("max-w-md mx-4")}>
         <DialogHeader>
           <DialogTitle>AI Companion</DialogTitle>
           <DialogDescription>
@@ -26,7 +30,7 @@ export function AICompanionDialog({ open, onOpenChange }: AICompanionDialogProps
           </DialogDescription>
         </DialogHeader>
         <div className="pt-4">
-          <AIInsights />
+          <AIInsights habits={habits} history={history} />
         </div>
       </DialogContent>
     </Dialog>

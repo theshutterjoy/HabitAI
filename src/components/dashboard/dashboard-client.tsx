@@ -34,7 +34,6 @@ const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 export function DashboardClient() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
-  const [isGuest, setIsGuest] = useState(false);
   const [userName, setUserName] = useState('there');
   const [loading, setLoading] = useState(true);
   
@@ -72,7 +71,6 @@ export function DashboardClient() {
       setLoading(true);
       if (currentUser) {
         setUser(currentUser);
-        setIsGuest(false);
         const profileDocRef = doc(db, 'users', currentUser.uid);
         const profileSnap = await getDoc(profileDocRef);
         setUserName(profileSnap.exists() ? profileSnap.data().firstName || 'there' : 'there');
@@ -228,7 +226,7 @@ export function DashboardClient() {
           percentage={completionPercentage} 
           history={dailyProgressHistory}
           onDayClick={handleDayClick}
-          isGuest={isGuest}
+          isGuest={false}
         />
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6 mt-6">
           {habitList.map((habit) => (
@@ -291,9 +289,14 @@ export function DashboardClient() {
        <HabitHistoryDialog 
         record={selectedHistoryRecord}
         onOpenChange={(isOpen) => !isOpen && setSelectedHistoryRecord(null)}
-        isGuest={isGuest}
+        isGuest={false}
        />
-        <AICompanionDialog open={isAICompanionOpen} onOpenChange={setIsAICompanionOpen} />
+        <AICompanionDialog 
+            open={isAICompanionOpen} 
+            onOpenChange={setIsAICompanionOpen}
+            habits={habits}
+            history={dailyProgressHistory}
+        />
         <div className="grid gap-6 md:gap-8">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div>
@@ -339,7 +342,7 @@ export function DashboardClient() {
               </CardHeader>
               <CardContent>
                 <ProgressChart data={weeklyChartData} />
-                {!isGuest && (
+                {(
                   <>
                     <Separator className="my-6" />
                     <WeeklyAssistant habits={habits} history={dailyProgressHistory} />
@@ -351,14 +354,14 @@ export function DashboardClient() {
           
           {/* Floating Action Buttons for Mobile */}
           <div className="md:hidden fixed bottom-20 right-6 z-50 flex flex-col items-center gap-4">
-               {!isGuest && (
+               
                  <div className="p-0.5 rounded-full bg-ai-gradient shadow-lg">
                     <Button className="h-16 w-16 rounded-full" variant="secondary" onClick={() => setIsAICompanionOpen(true)}>
                         <Sparkles className="h-8 w-8" />
                         <span className="sr-only">AI Companion</span>
                     </Button>
                 </div>
-               )}
+               
               <Button className="h-16 w-16 rounded-full shadow-lg" onClick={() => setIsAddSheetOpen(true)}>
                   <Plus className="h-8 w-8" />
                   <span className="sr-only">Add New Habit</span>

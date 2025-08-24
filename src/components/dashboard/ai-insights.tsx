@@ -1,79 +1,38 @@
 
 'use client';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { analyzeHabitPatterns, type AnalyzeHabitPatternsOutput } from '@/ai/flows/analyze-habit-patterns';
 import { provideSmartRecommendations, type SmartRecommendationsOutput } from '@/ai/flows/provide-smart-recommendations';
 import { Lightbulb, Sparkles } from 'lucide-react';
 import { Skeleton } from '../ui/skeleton';
+import type { Habit, DailyProgressRecord } from '@/lib/types';
+import { auth } from '@/lib/firebase/client';
 
-const CACHE_DURATION = 24 * 60 * 60 * 1000; // 24 hours
-
-interface CachedData<T> {
-  timestamp: number;
-  data: T;
+interface AIInsightsProps {
+    habits: Habit[];
+    history: DailyProgressRecord[];
 }
 
-export function AIInsights() {
+export function AIInsights({ habits, history }: AIInsightsProps) {
   const [analysis, setAnalysis] = useState<AnalyzeHabitPatternsOutput | null>(null);
   const [recommendation, setRecommendation] = useState<SmartRecommendationsOutput | null>(null);
   const [isLoadingAnalysis, setIsLoadingAnalysis] = useState(false);
   const [isLoadingRecommendation, setIsLoadingRecommendation] = useState(false);
-
-  useEffect(() => {
-    // Load cached data on initial component mount
-    const cachedAnalysis = getCachedData<AnalyzeHabitPatternsOutput>('ai_analysis');
-    if (cachedAnalysis) {
-      setAnalysis(cachedAnalysis);
-    }
-    const cachedRecommendation = getCachedData<SmartRecommendationsOutput>('ai_recommendation');
-    if (cachedRecommendation) {
-      setRecommendation(cachedRecommendation);
-    }
-  }, []);
-
-  const setCachedData = <T,>(key: string, data: T) => {
-    const cachedData: CachedData<T> = {
-      timestamp: new Date().getTime(),
-      data,
-    };
-    localStorage.setItem(key, JSON.stringify(cachedData));
-  };
-
-  const getCachedData = <T,>(key: string): T | null => {
-    const cachedItem = localStorage.getItem(key);
-    if (!cachedItem) return null;
-
-    try {
-      const { timestamp, data } = JSON.parse(cachedItem) as CachedData<T>;
-      if (new Date().getTime() - timestamp < CACHE_DURATION) {
-        return data;
-      }
-    } catch (error) {
-      console.error('Failed to parse cached AI data:', error);
-    }
-    localStorage.removeItem(key);
-    return null;
-  };
+  
+  const user = auth.currentUser;
 
   const handleAnalyze = async () => {
-    const cached = getCachedData<AnalyzeHabitPatternsOutput>('ai_analysis');
-    if (cached) {
-      setAnalysis(cached);
-      return;
-    }
-
+    if (!user) return;
     setIsLoadingAnalysis(true);
     setAnalysis(null);
     try {
-      // NOTE: Using placeholder data. In a real app, you'd fetch this for the logged-in user.
       const result = await analyzeHabitPatterns({
-        userId: 'demo-user-123',
-        habitData: JSON.stringify({ completed: 5, goal: 8, history: [/*...*/] }),
-        wearableData: JSON.stringify({ sleep: 7.5, activity: 'high' }),
+        userId: user.uid,
+        habitData: JSON.stringify(habits),
+        wearableData: JSON.stringify(history), // Using history as a proxy for wearable data for now
       });
       setAnalysis(result);
-      setCachedData('ai_analysis', result);
     } catch (error) {
       console.error('Error analyzing habit patterns:', error);
     } finally {
@@ -82,23 +41,16 @@ export function AIInsights() {
   };
 
   const handleRecommend = async () => {
-    const cached = getCachedData<SmartRecommendationsOutput>('ai_recommendation');
-    if (cached) {
-      setRecommendation(cached);
-      return;
-    }
-
+    if (!user) return;
     setIsLoadingRecommendation(true);
     setRecommendation(null);
     try {
-      // NOTE: Using placeholder data.
       const result = await provideSmartRecommendations({
-        userId: 'demo-user-123',
-        recentHabitData: JSON.stringify({ last_completed: 'yesterday' }),
+        userId: user.uid,
+        recentHabitData: JSON.stringify(history.slice(-7)), // Last 7 days
         userPreferences: JSON.stringify({ notification_time: 'evening' }),
       });
       setRecommendation(result);
-      setCachedData('ai_recommendation', result);
     } catch (error) {
       console.error('Error getting recommendation:', error);
     } finally {

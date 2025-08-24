@@ -9,12 +9,13 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { User, LogOut, Trash2, Loader2, MessageSquare, Bell } from 'lucide-react';
+import { User, LogOut, Trash2, Loader2, MessageSquare, Info } from 'lucide-react';
 import { DeleteAccountDialog } from '@/components/settings/delete-account-dialog';
 import { useRouter } from 'next/navigation';
 import { auth, db, storage } from '@/lib/firebase/client';
-import { onAuthStateChanged, signOut, deleteUser, type User as FirebaseUser } from 'firebase/auth';
-import { doc, getDoc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import type { User as FirebaseUser } from 'firebase/auth';
+import { signOut, deleteUser } from 'firebase/auth';
+import { doc, getDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { Switch } from '@/components/ui/switch';
 import { useAuth } from '@/contexts/auth-context';
@@ -66,6 +67,8 @@ export default function SettingsPage() {
   useEffect(() => {
     if (user) {
         getProfile(user);
+    } else {
+        setLoading(false);
     }
   }, [user, getProfile]);
   
@@ -337,6 +340,21 @@ export default function SettingsPage() {
                     </a>
                 </Button>
             </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+            <CardTitle>About HabitAI</CardTitle>
+            <CardDescription>An AI-powered PWA to help you build better habits.</CardDescription>
+        </CardHeader>
+        <CardContent>
+             <div className="space-y-2">
+                <h3 className="font-semibold">Credits</h3>
+                <p className="text-sm text-muted-foreground">
+                    <span className="font-medium text-foreground">Designer & Developer:</span> Suman Debnath (Product Designer)
+                </p>
+             </div>
         </CardContent>
       </Card>
       

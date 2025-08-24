@@ -17,14 +17,15 @@ import { onAuthStateChanged, signOut, deleteUser, type User as FirebaseUser } fr
 import { doc, getDoc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { Switch } from '@/components/ui/switch';
+import { useAuth } from '@/contexts/auth-context';
 
 
 export default function SettingsPage() {
   const router = useRouter();
   const { toast } = useToast();
+  const { user } = useAuth();
   
   const [loading, setLoading] = useState(true);
-  const [user, setUser] = useState<FirebaseUser | null>(null);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
@@ -63,17 +64,10 @@ export default function SettingsPage() {
 
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-        if (user) {
-            setUser(user);
-            getProfile(user);
-        } else {
-            router.push('/login');
-        }
-    });
-
-    return () => unsubscribe();
-  }, [router, getProfile]);
+    if (user) {
+        getProfile(user);
+    }
+  }, [user, getProfile]);
   
 
   const handleSaveChanges = async () => {

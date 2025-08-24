@@ -15,13 +15,12 @@ import { subDays, format, parseISO, startOfDay, formatISO, getDay } from 'date-f
 import { HabitHistoryDialog } from '@/components/dashboard/habit-history-dialog';
 import { AICompanionDialog } from '@/components/dashboard/ai-companion-dialog';
 import { DailyProgress } from '@/components/dashboard/daily-progress';
-import { auth, db } from '@/lib/firebase/client';
-import type { User } from 'firebase/auth';
-import { onAuthStateChanged } from 'firebase/auth';
+import { db } from '@/lib/firebase/client';
 import { doc, getDoc } from 'firebase/firestore';
 import { WeeklyAssistant } from '@/components/dashboard/weekly-assistant';
 import { Separator } from '../ui/separator';
 import { useRouter } from 'next/navigation';
+import { useAuth } from '@/contexts/auth-context';
 
 interface StoredData {
   habits: Habit[];
@@ -33,7 +32,7 @@ const dayMap: DayOfWeek[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
 export function DashboardClient() {
   const router = useRouter();
-  const [user, setUser] = useState<User | null>(null);
+  const { user } = useAuth();
   const [userName, setUserName] = useState('there');
   const [loading, setLoading] = useState(true);
   
@@ -46,6 +45,8 @@ export function DashboardClient() {
   const [selectedHistoryRecord, setSelectedHistoryRecord] = useState<DailyProgressRecord | null>(null);
   const [currentDate, setCurrentDate] = useState('');
   
+  const hasLoaded = useRef(false);
+
   useEffect(() => {
     setCurrentDate(format(new Date(), 'MMM d, yyyy'));
   }, []);
@@ -67,26 +68,20 @@ export function DashboardClient() {
   }, []);
   
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      setLoading(true);
-      if (currentUser) {
-        setUser(currentUser);
-        const profileDocRef = doc(db, 'users', currentUser.uid);
-        const profileSnap = await getDoc(profileDocRef);
-        setUserName(profileSnap.exists() ? profileSnap.data().firstName || 'there' : 'there');
-        loadLocalData(currentUser.uid);
-      } else {
-        router.push('/login');
-      }
-      setLoading(false);
-    });
+    const fetchUserData = async () => {
+        if (user) {
+            const profileDocRef = doc(db, 'users', user.uid);
+            const profileSnap = await getDoc(profileDocRef);
+            setUserName(profileSnap.exists() ? profileSnap.data().firstName || 'there' : 'there');
+            loadLocalData(user.uid);
+        }
+        setLoading(false);
+    }
+    fetchUserData();
+  }, [user, loadLocalData]);
 
-    return () => unsubscribe();
-  }, [loadLocalData, router]);
 
   useEffect(() => {
-    // Only save data if a user is logged in and data has been loaded.
-    // This prevents overwriting data with an empty state on logout.
     if (user && !loading) {
       saveLocalData(user.uid, { habits, history: dailyProgressHistory });
     }

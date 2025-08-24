@@ -7,28 +7,21 @@ import AppSidebar from '@/components/layout/app-sidebar';
 import Header from '@/components/layout/header';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
-import { onAuthStateChanged } from 'firebase/auth';
-import { auth } from '@/lib/firebase/client';
 import { Loader2 } from 'lucide-react';
 import BottomNavbar from '@/components/layout/bottom-navbar';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { AuthProvider, useAuth } from '@/contexts/auth-context';
 
-export default function AppLayout({ children }: { children: React.ReactNode }) {
+function AppLayoutContent({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const [loading, setLoading] = React.useState(true);
+  const { user, loading } = useAuth();
   const isMobile = useIsMobile();
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      if (!user) {
-        router.push('/login');
-      } else {
-        setLoading(false);
-      }
-    });
-
-    return () => unsubscribe();
-  }, [router]);
+    if (!loading && !user) {
+      router.push('/login');
+    }
+  }, [user, loading, router]);
 
   if (loading) {
     return (
@@ -37,6 +30,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
     )
   }
+  
+  if (!user) {
+    return null; // or a redirect, but useEffect handles it
+  }
+
 
   return (
     <SidebarProvider>
@@ -54,4 +52,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   );
 }
 
-    
+
+export default function AppLayout({ children }: { children: React.ReactNode }) {
+    return (
+        <AuthProvider>
+            <AppLayoutContent>{children}</AppLayoutContent>
+        </AuthProvider>
+    )
+}

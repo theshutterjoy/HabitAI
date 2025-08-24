@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { User, LogOut, Trash2, Loader2, MessageSquare, Info } from 'lucide-react';
+import { User, LogOut, Trash2, Loader2, MessageSquare, Info, Instagram } from 'lucide-react';
 import { DeleteAccountDialog } from '@/components/settings/delete-account-dialog';
 import { useRouter } from 'next/navigation';
 import { auth, db, storage } from '@/lib/firebase/client';
@@ -349,11 +349,19 @@ export default function SettingsPage() {
             <CardDescription>Your personal AI assistant to build, track, and improve your habits.</CardDescription>
         </CardHeader>
         <CardContent>
-             <div className="space-y-2">
-                <h3 className="font-semibold">Credits</h3>
-                <p className="text-sm text-muted-foreground">
-                    <span className="font-medium text-foreground">Designer & Developer:</span> Suman Debnath (Product Designer)
-                </p>
+             <div className="space-y-4">
+                <div>
+                    <h3 className="font-semibold">Credits</h3>
+                    <p className="text-sm text-muted-foreground">
+                        <span className="font-medium text-foreground">Designer & Developer:</span> Suman Debnath (Product Designer)
+                    </p>
+                </div>
+                <Button asChild variant="outline">
+                    <a href="https://www.instagram.com/uxwithsuman/" target="_blank" rel="noopener noreferrer">
+                        <Instagram className="mr-2 h-4 w-4" />
+                        Connect on Instagram
+                    </a>
+                </Button>
              </div>
         </CardContent>
       </Card>

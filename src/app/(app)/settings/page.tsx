@@ -346,7 +346,7 @@ export default function SettingsPage() {
       <Card>
         <CardHeader>
             <CardTitle>About HabitAI</CardTitle>
-            <CardDescription>An AI-powered PWA to help you build better habits.</CardDescription>
+            <CardDescription>Your personal AI assistant to build, track, and improve your habits.</CardDescription>
         </CardHeader>
         <CardContent>
              <div className="space-y-2">

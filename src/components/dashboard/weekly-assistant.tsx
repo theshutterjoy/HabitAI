@@ -66,22 +66,26 @@ export function WeeklyAssistant({ habits, history }: WeeklyAssistantProps) {
 
     try {
       const habitData = JSON.stringify({ habits, history });
-      const result = await generateChatResponse({
+      const chatResponsePromise = generateChatResponse({
         habitData,
         userQuery: query,
       });
+
+      // Wait for the text response first to display it
+      const chatResult = await chatResponsePromise;
       const assistantMessage: Message = {
         role: 'assistant',
-        content: result.response,
+        content: chatResult.response,
       };
       setMessages(prev => [...prev, assistantMessage]);
 
-      // Generate and play speech
-      const speechResult = await generateSpeech(result.response);
+      // Generate speech in parallel
+      const speechResult = await generateSpeech(chatResult.response);
+
       if (speechResult.media) {
           const audio = new Audio(speechResult.media);
           setAudioPlayer(audio);
-          audio.play();
+          await audio.play();
       }
 
     } catch (error) {

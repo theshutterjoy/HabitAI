@@ -105,8 +105,8 @@ export function DashboardClient() {
 
 
   const todayDay = dayMap[getDay(today)];
-  const todaysHabits = habits.filter(h => h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay)));
-  const weeklyHabits = habits.filter(h => h.frequency === 'weekly');
+  const getTodaysHabits = (habitList: Habit[]) => habitList.filter(h => h.frequency === 'daily' || (h.frequency === 'weekly' && h.daysOfWeek?.includes(todayDay)));
+  const getWeeklyHabits = (habitList: Habit[]) => habitList.filter(h => h.frequency === 'weekly');
   
   const todayProgress = dailyProgressHistory.find(r => r.date === formatISO(today, { representation: 'date' }));
   const completionPercentage = todayProgress?.completionPercentage ?? 0;
@@ -338,10 +338,10 @@ export function DashboardClient() {
               <TabsTrigger value="weekly">Weekly</TabsTrigger>
             </TabsList>
             <TabsContent value="today">
-              {renderHabitList(todaysHabits, true, 'Today\'s')}
+              {renderHabitList(getTodaysHabits(habits), true, 'Today\'s')}
             </TabsContent>
             <TabsContent value="weekly">
-              {renderHabitList(weeklyHabits, false, 'Weekly')}
+              {renderHabitList(getWeeklyHabits(habits), false, 'Weekly')}
             </TabsContent>
           </Tabs>
 

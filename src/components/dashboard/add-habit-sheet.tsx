@@ -47,6 +47,7 @@ export function AddHabitSheet({ onAddHabit, open, onOpenChange }: AddHabitSheetP
     undefined
   );
   const [selectedDays, setSelectedDays] = useState<DayOfWeek[]>([]);
+  const [notificationTime, setNotificationTime] = useState('');
   
   const [selectedIcon, setSelectedIcon] = useState('GlassWater');
   const isMobile = useIsMobile();
@@ -65,6 +66,7 @@ export function AddHabitSheet({ onAddHabit, open, onOpenChange }: AddHabitSheetP
     setFrequency(undefined);
     setSelectedIcon('GlassWater');
     setSelectedDays([]);
+    setNotificationTime('');
   }
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -84,6 +86,7 @@ export function AddHabitSheet({ onAddHabit, open, onOpenChange }: AddHabitSheetP
       icon: selectedIcon,
       color: `hsl(var(--chart-${(Math.floor(Math.random() * 5) + 1)}))`,
       daysOfWeek: frequency === 'weekly' ? selectedDays : undefined,
+      notificationTime: notificationTime || undefined,
     });
 
     resetForm();
@@ -209,6 +212,18 @@ export function AddHabitSheet({ onAddHabit, open, onOpenChange }: AddHabitSheetP
                   <SelectItem value="Bike">Cycling</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="notificationTime" className="text-right">
+                Reminder
+              </Label>
+              <Input
+                id="notificationTime"
+                type="time"
+                className="col-span-3"
+                value={notificationTime}
+                onChange={(e) => setNotificationTime(e.target.value)}
+              />
             </div>
           </div>
           <SheetFooter>

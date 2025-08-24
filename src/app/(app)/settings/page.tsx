@@ -9,13 +9,14 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { User, LogOut, Trash2, Loader2, MessageSquare } from 'lucide-react';
+import { User, LogOut, Trash2, Loader2, MessageSquare, Bell } from 'lucide-react';
 import { DeleteAccountDialog } from '@/components/settings/delete-account-dialog';
 import { useRouter } from 'next/navigation';
 import { auth, db, storage } from '@/lib/firebase/client';
 import { onAuthStateChanged, signOut, deleteUser, type User as FirebaseUser } from 'firebase/auth';
 import { doc, getDoc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
+import { Switch } from '@/components/ui/switch';
 
 
 export default function SettingsPage() {
@@ -31,6 +32,8 @@ export default function SettingsPage() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+  const [notificationTime, setNotificationTime] = useState('09:00');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -45,6 +48,8 @@ export default function SettingsPage() {
         setFirstName(data.firstName || '');
         setLastName(data.lastName || '');
         setProfilePhoto(data.photoURL || null);
+        setNotificationsEnabled(data.notifications?.enabled || false);
+        setNotificationTime(data.notifications?.time || '09:00');
       }
       setEmail(user.email || '');
 
@@ -79,6 +84,10 @@ export default function SettingsPage() {
       await updateDoc(userDocRef, {
         firstName,
         lastName,
+        notifications: {
+            enabled: notificationsEnabled,
+            time: notificationTime
+        }
       });
 
       toast({
@@ -276,6 +285,46 @@ export default function SettingsPage() {
         </CardFooter>
       </Card>
       
+      <Card>
+        <CardHeader>
+          <CardTitle>Notifications</CardTitle>
+          <CardDescription>Manage your daily reminder settings.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+            <div className="flex items-center justify-between">
+                <Label htmlFor="notifications-enabled" className="flex flex-col space-y-1">
+                    <span>Enable Daily Reminders</span>
+                    <span className="font-normal leading-snug text-muted-foreground">
+                        Receive a notification each day to complete your habits.
+                    </span>
+                </Label>
+                <Switch
+                    id="notifications-enabled"
+                    checked={notificationsEnabled}
+                    onCheckedChange={setNotificationsEnabled}
+                />
+            </div>
+            {notificationsEnabled && (
+                <div className="space-y-2">
+                    <Label htmlFor="notification-time">Reminder Time</Label>
+                    <Input
+                        id="notification-time"
+                        type="time"
+                        value={notificationTime}
+                        onChange={(e) => setNotificationTime(e.target.value)}
+                        className="max-w-[200px]"
+                    />
+                </div>
+            )}
+        </CardContent>
+         <CardFooter>
+           <Button onClick={handleSaveChanges} disabled={saving}>
+               {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+               {saving ? 'Saving...' : 'Save Changes'}
+            </Button>
+        </CardFooter>
+      </Card>
+
       <Card>
         <CardHeader>
             <CardTitle>Feedback</CardTitle>

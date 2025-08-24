@@ -18,6 +18,7 @@ export interface Habit {
   currentValue: number;
   color: string;
   daysOfWeek?: DayOfWeek[];
+  notificationTime?: string;
 }
 
 export interface WeeklyProgress {

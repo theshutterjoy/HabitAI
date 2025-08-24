@@ -52,6 +52,7 @@ export function EditHabitSheet({
   const [frequency, setFrequency] = useState<'daily' | 'weekly' | undefined>(undefined);
   const [selectedDays, setSelectedDays] = useState<DayOfWeek[]>([]);
   const [selectedIcon, setSelectedIcon] = useState('GlassWater');
+  const [notificationTime, setNotificationTime] = useState('');
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   
   const isOpen = habit !== null;
@@ -64,6 +65,7 @@ export function EditHabitSheet({
       setFrequency(habit.frequency);
       setSelectedIcon(habit.icon);
       setSelectedDays(habit.daysOfWeek || []);
+      setNotificationTime(habit.notificationTime || '');
     }
   }, [habit]);
 
@@ -89,6 +91,7 @@ export function EditHabitSheet({
       frequency,
       icon: selectedIcon,
       daysOfWeek: frequency === 'weekly' ? selectedDays : undefined,
+      notificationTime: notificationTime || undefined,
     });
   };
 
@@ -212,6 +215,18 @@ export function EditHabitSheet({
                   <SelectItem value="Bike">Cycling</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="edit-notificationTime" className="text-right">
+                Reminder
+              </Label>
+              <Input
+                id="edit-notificationTime"
+                type="time"
+                className="col-span-3"
+                value={notificationTime}
+                onChange={(e) => setNotificationTime(e.target.value)}
+              />
             </div>
           </div>
           <SheetFooter className="justify-between sm:justify-between gap-2">

@@ -16,10 +16,8 @@ import { SidebarTrigger, useSidebar } from '@/components/ui/sidebar';
 import { BrainCircuit, User } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { auth, db } from '@/lib/firebase/client';
+import { auth } from '@/lib/firebase/client';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
-
 
 export default function Header() {
   const { isMobile } = useSidebar();
@@ -30,11 +28,8 @@ export default function Header() {
   const loadProfile = useCallback(async () => {
     const user = auth.currentUser;
     if (user) {
-        const userDocRef = doc(db, 'users', user.uid);
-        const docSnap = await getDoc(userDocRef);
-        if (docSnap.exists()) {
-            setProfilePhoto(docSnap.data().photoURL || null);
-        }
+      const localPhoto = localStorage.getItem(`profilePhoto_${user.uid}`);
+      setProfilePhoto(localPhoto);
     }
   }, []);
   

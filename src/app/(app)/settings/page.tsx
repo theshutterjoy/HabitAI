@@ -12,11 +12,10 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { User, LogOut, Trash2, Loader2, MessageSquare, Info, Instagram } from 'lucide-react';
 import { DeleteAccountDialog } from '@/components/settings/delete-account-dialog';
 import { useRouter } from 'next/navigation';
-import { auth, db, storage } from '@/lib/firebase/client';
+import { auth, db } from '@/lib/firebase/client';
 import type { User as FirebaseUser } from 'firebase/auth';
 import { signOut, deleteUser } from 'firebase/auth';
 import { doc, getDoc, updateDoc, deleteDoc } from 'firebase/firestore';
-import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { Switch } from '@/components/ui/switch';
 import { useAuth } from '@/contexts/auth-context';
 
@@ -49,11 +48,15 @@ export default function SettingsPage() {
         const data = userDoc.data();
         setFirstName(data.firstName || '');
         setLastName(data.lastName || '');
-        setProfilePhoto(data.photoURL || null);
         setNotificationsEnabled(data.notifications?.enabled || false);
         setNotificationTime(data.notifications?.time || '09:00');
       }
       setEmail(user.email || '');
+
+      const localPhoto = localStorage.getItem(`profilePhoto_${user.uid}`);
+      if (localPhoto) {
+        setProfilePhoto(localPhoto);
+      }
 
     } catch (error) {
       console.error(error);
@@ -106,38 +109,34 @@ export default function SettingsPage() {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    try {
-      setUploading(true);
-      const filePath = `avatars/${user.uid}/${file.name}`;
-      const storageRef = ref(storage, filePath);
-      
-      await uploadBytes(storageRef, file);
-      const photoURL = await getDownloadURL(storageRef);
-      
-      setProfilePhoto(photoURL);
-
-      const userDocRef = doc(db, 'users', user.uid);
-      await updateDoc(userDocRef, { photoURL });
-      
-       window.dispatchEvent(new Event('profileUpdated'));
-       toast({ title: 'Photo updated!' });
-    } catch (error) {
-      console.error(error);
-      toast({ title: 'Error uploading photo', variant: 'destructive' });
-    } finally {
-      setUploading(false);
+    setUploading(true);
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = () => {
+      const base64String = reader.result as string;
+      try {
+        localStorage.setItem(`profilePhoto_${user.uid}`, base64String);
+        setProfilePhoto(base64String);
+        window.dispatchEvent(new Event('profileUpdated'));
+        toast({ title: 'Photo updated!' });
+      } catch (error) {
+        console.error("Error saving photo to localStorage", error);
+        toast({ title: 'Error uploading photo', description: 'Could not save photo locally.', variant: 'destructive' });
+      } finally {
+        setUploading(false);
+      }
+    };
+    reader.onerror = (error) => {
+        console.error("Error reading file", error);
+        toast({ title: 'Error reading file', variant: 'destructive' });
+        setUploading(false);
     }
   };
   
   const handleDeletePhoto = async () => {
-    if (!user || !profilePhoto) return;
+    if (!user) return;
     try {
-        const userDocRef = doc(db, 'users', user.uid);
-        await updateDoc(userDocRef, { photoURL: null });
-
-        const photoRef = ref(storage, profilePhoto);
-        await deleteObject(photoRef);
-
+        localStorage.removeItem(`profilePhoto_${user.uid}`);
         setProfilePhoto(null);
         window.dispatchEvent(new Event('profileUpdated'));
         toast({

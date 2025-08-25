@@ -11,6 +11,7 @@ import { Loader2 } from 'lucide-react';
 import BottomNavbar from '@/components/layout/bottom-navbar';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { AuthProvider, useAuth } from '@/contexts/auth-context';
+import { AppFooter } from '@/components/layout/app-footer';
 
 function AppLayoutContent({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -42,8 +43,9 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
         <AppSidebar />
         <div className="flex flex-col flex-1">
           <Header />
-          <main className="flex-1 p-4 md:p-6 lg:p-8 bg-background mb-16 md:mb-0 pb-32 md:pb-8">
+          <main className="flex-1 p-4 md:p-6 lg:p-8 bg-background mb-16 md:mb-0 pb-8">
             {children}
+            <AppFooter />
           </main>
         </div>
         {isMobile && <BottomNavbar />}

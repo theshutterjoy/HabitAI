@@ -6,8 +6,8 @@ import { AddHabitSheet } from '@/components/dashboard/add-habit-sheet';
 import { EditHabitSheet } from '@/components/dashboard/edit-habit-sheet';
 import { HabitCard } from '@/components/dashboard/habit-card';
 import { ProgressChart } from '@/components/dashboard/progress-chart';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
-import { Plus, Sparkles, Loader2, BrainCircuit } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Plus, Sparkles, Loader2 } from 'lucide-react';
 import type { Habit, DayOfWeek, DailyProgressRecord, WeeklyProgress } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -360,13 +360,6 @@ export function DashboardClient() {
                   </>
                 )}
               </CardContent>
-              <CardFooter className="flex items-center gap-2 border-t pt-6">
-                  <BrainCircuit className="w-8 h-8 text-primary" />
-                  <div>
-                      <h3 className="font-semibold">HabitAI</h3>
-                      <p className="text-sm text-muted-foreground">Your journey to self-improvement, one habit at a time.</p>
-                  </div>
-              </CardFooter>
             </Card>
           </div>
           
